@@ -1179,7 +1179,7 @@ def cmd_material(ctx):
         mat = dict(_MATERIAL_PRESETS[preset])
     ctx.scene.update_many([o.id for o in objs], material=mat)
     ctx.echo(f"{preset} material on {len(objs)} object(s). See it with "
-             "'rendered' or 'raytraced'.")
+             "'rendered', 'pbr' or 'raytraced'.")
 
 
 @command("recordhistory", aliases=("history",), mutates=False)

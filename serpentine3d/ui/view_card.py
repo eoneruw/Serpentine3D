@@ -80,7 +80,7 @@ def pane_summary(vp, frame: bool = False) -> str:
     """What the pane is set to after its name: the mode, then the lens if
     it has one, then stereo. A parallel view has no lens to give, and a
     sheet no camera. `frame` adds the frame guide, for the card's line."""
-    parts = [vp.display_mode.capitalize()]
+    parts = [vp.mode_label(vp.display_mode)]
     model = getattr(vp, "space", "model") == "model"
     if model and vp.camera.projection != "parallel":
         parts.append(lens_text(vp))
