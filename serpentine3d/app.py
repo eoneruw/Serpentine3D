@@ -246,6 +246,10 @@ class MainWindow(QMainWindow):
         self._form_dialog_open = False
         self._offered_form = None
         self.ctx.add_echo_listener(self.command_line.echo)
+        self._last_mouse_world = None       # where the cursor last was,
+        self._last_mouse_run = None         # and in which command run
+        self._run_serial = 0                # counts the command runs seen
+        self._was_busy = False
         self.processor.add_listener(self._sync_command_state)
         self.processor.add_listener(self._resume_dropped_imports)
         self.processor.add_listener(self._after_hatch_patterns)
@@ -1393,6 +1397,9 @@ class MainWindow(QMainWindow):
     def _sync_command_state(self):
         busy = self.processor.busy
         req = self.processor.request
+        if busy and not self._was_busy:
+            self._run_serial += 1           # a command has just started
+        self._was_busy = busy
         if (self._cursor_preview is not None
                 and self._cursor_preview[0] is not req):
             self._cursor_preview = None
@@ -1410,8 +1417,20 @@ class MainWindow(QMainWindow):
         self.command_line.set_keywords(self.processor.keyword_chips(),
                                        self.processor.keyword_default())
         # every pane, because a ghost is set on every pane: clearing one of
-        # them leaves a preview on the others that no command owns any more
+        # them leaves a preview on the others that no command owns any more.
+        # Unless the next prompt wants a ghost too: then the curve you were
+        # watching used to vanish on every click and come back on the next
+        # mouse move, while the rubber band stayed — a blink per point. It
+        # is redrawn at once for where the cursor already is instead.
         ghost = self._standing_ghost()
+        # Only within one run of a command: a new command's first prompt
+        # has no business showing a result at where the cursor was for
+        # the last one.
+        if (ghost is None and isinstance(req, PointReq)
+                and getattr(req, "preview_fn", None)
+                and self._last_mouse_world is not None
+                and self._last_mouse_run == self._run_serial):
+            ghost = self.processor.preview_for(self._last_mouse_world)
         for vp in self.all_viewports():
             vp.set_ghost(ghost)
         # Let a new request show its first pointer preview immediately.
@@ -1896,6 +1915,8 @@ class MainWindow(QMainWindow):
         # whichever pane the cursor is in, which is not the same as the one
         # last clicked in: the whole point of picking across panes is that
         # you can leave the one you started in without clicking on the way
+        self._last_mouse_world = point
+        self._last_mouse_run = self._run_serial
         self._refresh_rubber(point, source=self.sender())
         if isinstance(req, PointReq) and getattr(req, "preview_fn", None):
             self._cursor_preview = (req, point)
