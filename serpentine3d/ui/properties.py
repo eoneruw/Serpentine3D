@@ -17,10 +17,11 @@ from typing import NamedTuple
 from PySide6.QtCore import QEvent, QSignalBlocker, QSize, QTimer, Signal, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFontComboBox,
-    QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit,
-    QPushButton, QSpinBox, QSplitter, QStackedWidget, QTabBar, QTableWidget,
-    QTableWidgetItem, QVBoxLayout, QWidget,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+    QDoubleSpinBox, QFontComboBox, QFormLayout, QHBoxLayout, QHeaderView,
+    QLabel, QLineEdit, QPlainTextEdit, QPushButton, QSpinBox, QSplitter,
+    QStackedWidget, QTabBar, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QWidget,
 )
 
 from ..core import clipping
@@ -37,6 +38,55 @@ from ..core.layout import (DETAIL_VIEWS, PAPER_SIZES, SECTION_FILLS,
                            scale_presets, section_fills_of, sheet_label)
 from ..core.dimension import DimensionShape
 from ..core.text import TextShape
+
+
+class CustomMaterialDialog(QDialog):
+    """The five numbers of a look, each a slider-less spin box with a plain
+    name, prefilled from the first selected object so a tweak starts from
+    what is there rather than from zero."""
+
+    FIELDS = (
+        ("metallic", "Metallic", 0.0, "0 = paint or plastic, 1 = bare metal"),
+        ("roughness", "Roughness", 0.5, "0 = mirror, 1 = chalk"),
+        ("opacity", "Opacity", 1.0, "1 = solid, lower for glass"),
+        ("clearcoat", "Clearcoat", 0.0,
+         "A glossy clear film over the base, as car paint has (PBR display)"),
+        ("clearcoat_roughness", "Clearcoat roughness", 0.1,
+         "How sharp the film's reflection is (PBR display)"),
+    )
+
+    def __init__(self, parent=None, current: dict | None = None):
+        super().__init__(parent)
+        self.setWindowTitle("Custom material")
+        form = QFormLayout(self)
+        self.spins = {}
+        current = current or {}
+        for key, label, default, tip in self.FIELDS:
+            spin = QDoubleSpinBox()
+            spin.setRange(0.0, 1.0)
+            spin.setSingleStep(0.05)
+            spin.setDecimals(2)
+            spin.setValue(float(current.get(key, default)))
+            spin.setToolTip(tip)
+            form.addRow(label, spin)
+            self.spins[key] = spin
+        self.spins["opacity"].setMinimum(0.05)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
+                                   | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    def material(self) -> dict:
+        return {key: round(spin.value(), 3) for key, spin in self.spins.items()}
+
+    @classmethod
+    def ask(cls, parent, current: dict | None) -> dict | None:
+        """The material chosen, or None if the dialog was dismissed."""
+        dlg = cls(parent, current)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            return dlg.material()
+        return None
 from ..core.linetype import LINETYPES
 from ..utils.units import (TO_MM, format_paper_length, format_paper_size,
                            paper_units)
@@ -3175,15 +3225,18 @@ class PropertiesPanel(QWidget):
             return
         choice = self.material_combo.currentData()
         if choice == "Custom":
-            # numbers are a conversation, and the command already has it
-            win = self.window()
-            run = getattr(win, "run_command", None)
-            if run is not None:
-                self.selection.set([o.id for o in targets])
-                run("material")
-            return
-        from ..commands.edit import _MATERIAL_PRESETS
-        mat = dict(_MATERIAL_PRESETS[choice]) if choice else None
+            # The numbers, in a dialog over the panel. Handing this to the
+            # `material` command took the selection as its first answer,
+            # which emptied the panel and greyed this very row: a trap.
+            mat = CustomMaterialDialog.ask(self, targets[0].material)
+            if mat is None:
+                self._updating = True
+                self._show_material(targets)      # back to what they have
+                self._updating = False
+                return
+        else:
+            from ..commands.edit import _MATERIAL_PRESETS
+            mat = dict(_MATERIAL_PRESETS[choice]) if choice else None
         self.history.checkpoint("material")
         self.scene.update_many([o.id for o in targets], material=mat)
 
