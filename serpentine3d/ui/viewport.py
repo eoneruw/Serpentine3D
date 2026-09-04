@@ -3234,21 +3234,27 @@ class Viewport(QOpenGLWidget):
                     self._set_clip_uniforms(prog, oclips)
                 clips_dirty = gpu.anchor is not None
             selected = self._looks_selected(obj.id)
+            own = self.scene.color_of(obj)
             gold = self._selection_color(obj.id) if selected else None
-            color = gold if selected else self.scene.color_of(obj)
+            color = gold if selected else own
             lit = self._flash_amount(obj.id)
             if lit:
                 color = tuple(c + (f - c) * lit
                               for c, f in zip(color, theme.CHANGE_FLASH))
             locked = obj.locked or obj.layer_id in locked_layers
             if locked and not selected:
-                grey = (color[0] + color[1] + color[2]) / 3 * 0.55 + 0.18
+                grey = (own[0] + own[1] + own[2]) / 3 * 0.55 + 0.18
                 color = (grey, grey, grey)
             if getattr(gpu, "cloud_count", 0):
                 self._draw_cloud(gpu, obj, omvp, color, selected, max_level)
                 continue
             line_color = color
-            surface = color
+            # The wires go gold when picked; the surface keeps the object's
+            # own colour and is only tinted (below), so a colour or material
+            # change shows the moment it is made instead of after the next
+            # deselect. Locked objects are the exception: their grey is the
+            # whole point.
+            surface = color if locked and not selected else own
             hatch_ground = None
             own_ink = False
             if obj.kind == "hatch" and not selected:
@@ -3259,7 +3265,7 @@ class Viewport(QOpenGLWidget):
                 if ink is not None and not locked:
                     color = line_color = tuple(ink)
                     own_ink = True
-            if mode == "rendered" and not selected and not locked:
+            if mode == "rendered" and not locked:
                 # An imported object can display one colour and render
                 # another; edges stay on the one it displays, the way Rhino
                 # draws them.
@@ -3268,6 +3274,8 @@ class Viewport(QOpenGLWidget):
             # one leaves nothing to shade. Lift the fill only — edges keep the
             # object's real colour, so black stays black in wireframe.
             fill_color = theme.shaded_fill(surface)
+            if selected:
+                fill_color = theme.selected_fill(fill_color)
             if light_background and not selected and not own_ink:
                 # dark linework on paper-white detail backgrounds
                 line_color = (min(color[0], 0.3), min(color[1], 0.3),
@@ -3340,8 +3348,11 @@ class Viewport(QOpenGLWidget):
             # `not gpu.tri_count` is a curve, a point cloud, an annotation:
             # something whose lines are the object rather than the outline
             # of a face. Those are never what "show edges" is asking about,
-            # and switching them off would empty the drawing.
-            if gpu.line_count and (selected or show_edges or not gpu.tri_count):
+            # and switching them off would empty the drawing. A picked
+            # object shows its gold wires regardless: with the fill only
+            # tinted now, they are what says "selected".
+            if gpu.line_count and (show_edges or selected
+                                   or not gpu.tri_count):
                 if selected:
                     edge_color = (*color, 1.0)    # gold, or lit by a flash
                 elif obj.kind in ("curve", "hatch"):
