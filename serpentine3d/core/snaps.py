@@ -519,17 +519,22 @@ class SnapIndex:
 
     def find(self, camera, px: float, py: float, width: int, height: int,
              radius_px: float = 12.0, base_point=None, pending_points=None,
-             picked_points=None, clip=()):
+             picked_points=None, clip=(), exclude=()):
         """Best snap near the pixel. Returns (point, kind) or None.
 
         `clip` holds the clip equations of the planes cutting the view:
-        what they take away is out of sight, so nothing on it snaps."""
+        what they take away is out of sight, so nothing on it snaps.
+        `exclude` names objects whose features are not offered: the
+        curve whose control point is being dragged, for one, since it is
+        always under the cursor and would snap the point onto itself.
+        """
         if not self.enabled:
             return None
         objects = self.scene.visible_objects()
         visible_ids = {obj.id for obj in objects}
         self._cloud_cache = {key: value for key, value in self._cloud_cache.items()
                              if key in visible_ids}
+        objects = [o for o in objects if o.id not in exclude]
         pts, kinds = [], []
 
         # what you are drawing is not in the scene yet, but you still want to

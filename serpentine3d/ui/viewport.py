@@ -4070,8 +4070,8 @@ class Viewport(QOpenGLWidget):
     def _snap_to_draw(self):
         """The snap to mark: the one under a point being picked, or under a
         grip or sheet item being dragged, which lands where a pick would."""
-        if self.point_mode or (self.space != "model"
-                               and self.layout_view.dragging()):
+        if self.point_mode or self._cv_drag is not None or (
+                self.space != "model" and self.layout_view.dragging()):
             return self._active_snap
         return None
 
@@ -6166,9 +6166,21 @@ class Viewport(QOpenGLWidget):
             pass
         elif self._cv_drag is not None:
             obj_id, index, plane_pt, normal = self._cv_drag
-            origin, direction = self.camera.ray_through(
-                pos.x(), pos.y(), self.width(), self.height())
-            hit = ray_plane(origin, direction, plane_pt, normal)
+            # The object snaps first, the way they come first for a click:
+            # a point dragged near the end of another curve lands on it,
+            # which is how two curves are made to meet. Not on its own
+            # curve, which is always under the cursor while it is dragged.
+            snap = self.snaps.find(self.camera, pos.x(), pos.y(),
+                                   self.width(), self.height(),
+                                   exclude=(obj_id,),
+                                   clip=self._clip_vectors(self.view_key))
+            self._active_snap = snap
+            if snap is not None:
+                hit = np.asarray(snap[0], float)
+            else:
+                origin, direction = self.camera.ray_through(
+                    pos.x(), pos.y(), self.width(), self.height())
+                hit = ray_plane(origin, direction, plane_pt, normal)
             if hit is not None:
                 from ..core import geometry as _g
                 obj = self.scene.get(obj_id)
@@ -6406,6 +6418,8 @@ class Viewport(QOpenGLWidget):
             return
         if self._cv_drag is not None:
             self._cv_drag = None
+            self._active_snap = None       # the marker goes with the drag
+            self.update()
             return
         self._finish_pick(ev)
 
