@@ -142,6 +142,10 @@ def main() -> int:
 
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
+    # The run log, before Qt and before the kernel: a launch that dies
+    # importing either is the launch someone most wants a log of.
+    from .utils import debuglog
+    debuglog.start()
     # The saved interface scale must be in the environment before the
     # QApplication below exists — see _apply_ui_scale.
     _apply_ui_scale()
