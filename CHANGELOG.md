@@ -10,6 +10,14 @@
   [code signing policy](docs/code-signing-policy.md) says what is signed and
   by whom.
 
+### Fixed
+
+- **A surface made from a painted surface is painted the same.** Offset,
+  blend, extract, explode, split, trim and boolean split carried the
+  layer across but not the colour or material, so a red car-paint
+  panel gave grey offsets and blends. They go through the scene's
+  add_from now, and the paint comes with them.
+
 ## 0.14.1 (2026-12-06)
 
 ### Added
