@@ -6046,8 +6046,25 @@ class Viewport(QOpenGLWidget):
     def _log_input(self, ev, what: str):
         from ..utils import debuglog
         if debuglog.current() is not None:
+            state = []
+            if self.point_mode:
+                state.append("point-mode")
+            if self.space != "model":
+                state.append(self.space)
+            if self._cv_drag is not None:
+                state.append("cv-drag")
+            if getattr(self.gumball, "drag", None) is not None:
+                state.append("gumball-drag")
             debuglog.note("in", f"{describe_input(ev, what)}  "
-                                f"[{getattr(self, '_view_name', '?')}]")
+                                f"[{getattr(self, '_view_name', '?')}]"
+                                + (("  " + " ".join(state)) if state else ""))
+
+    def _log_pick(self, what: str):
+        """What a left click came to, for the run log: an object, a
+        control point, a gumball handle, or nothing."""
+        from ..utils import debuglog
+        if debuglog.current() is not None:
+            debuglog.note("pick", what)
 
     def mousePressEvent(self, ev):
         if (ev.button() == Qt.MouseButton.LeftButton
@@ -6133,9 +6150,11 @@ class Viewport(QOpenGLWidget):
             cv = self._cv_hit(pos.x(), pos.y())
             if cv is None:
                 if self._take_gumball(pos, ev):
+                    self._log_pick("gumball handle")
                     return
             else:
                 obj_id, index, world = cv
+                self._log_pick(f"control point {index} of {obj_id}")
                 held = self._pick_control_point(obj_id, index, ev.modifiers())
                 self.update()
                 if not held:               # shift-clicked it off again
@@ -6592,6 +6611,7 @@ class Viewport(QOpenGLWidget):
         is the same objects being picked through the same kind of projection.
         """
         if self._box_active and self._press_pos is not None:
+            self._log_pick("a selection band")
             x0, y0 = self._press_pos.x(), self._press_pos.y()
             x1, y1 = self._box_end.x(), self._box_end.y()
             crossing = x1 < x0            # drag right-to-left = crossing
@@ -6613,6 +6633,7 @@ class Viewport(QOpenGLWidget):
             pos = ev.position()
             self._press_pos = None
             if self.point_mode:
+                self._log_pick("a point for the running command")
                 return
             mods = ev.modifiers()
             if (mods & Qt.KeyboardModifier.ControlModifier
@@ -6628,8 +6649,10 @@ class Viewport(QOpenGLWidget):
                 # Nothing a camera angle can separate, so the click cannot
                 # mean one of them rather than the other: ask, the way Alt
                 # and the hold do, without having to know about either.
+                self._log_pick(f"{len(together)} objects in the same place")
                 self._offer_the_stack(together, pos, mods)
                 return
+            self._log_pick(f"object {hits[0][1]}" if hits else "nothing")
             if hits:
                 self.last_click_px = (pos.x(), pos.y())
                 self.objectClicked.emit(hits[0][1], ev.modifiers())
