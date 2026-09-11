@@ -38,6 +38,8 @@ from ..core.layout import (DETAIL_VIEWS, PAPER_SIZES, SECTION_FILLS,
                            scale_presets, section_fills_of, sheet_label)
 from ..core.dimension import DimensionShape
 from ..core.text import TextShape
+from .camera import STANDARD_VIEWS
+from .layout_view import LINE_VISIBLE
 
 
 class CustomMaterialDialog(QDialog):
@@ -1181,7 +1183,7 @@ class PropertiesPanel(QWidget):
         self.material_combo.addItem("Custom…", "Custom")
         self.material_combo.setToolTip(
             "How the surface looks in Rendered and PBR display; "
-            "Custom opens the material command for numbers")
+            "Custom opens a dialog for the numbers")
         self.material_combo.currentIndexChanged.connect(self._change_material)
 
         self.measure_label = QLabel("—")
