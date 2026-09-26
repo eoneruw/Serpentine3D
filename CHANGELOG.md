@@ -10,6 +10,14 @@
   [code signing policy](docs/code-signing-policy.md) says what is signed and
   by whom.
 
+### Fixed
+
+- **A picture saved by a 0.9.x build of the fork still opens.** Those
+  builds kept a picture as a record of their own in the object list, and
+  a file with one in it would not open at all ("File was not written with
+  this version of the topology"), taking every other object with it. The
+  old record is read as the picture it was, crop window included.
+
 ## 0.14.1 (2026-12-06)
 
 ### Added
