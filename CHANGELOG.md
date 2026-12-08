@@ -16,16 +16,6 @@
   cut in two, otherwise fitted through both with the deviation reported.
   And `rebuild` takes surfaces now — a count each way and a degree —
   which is how a dense fit comes down to a net you can pull on.
-- **ExtendSrf gives back one surface, and MergeSrf makes one of two.**
-  Extending a surface sewed a strip onto it, and the result was two
-  faces: Points On said "explode polysurfaces first", and a pulled
-  handle opened the seam. The extension is now part of the same B-spline
-  — the original untouched, one new row of handles beyond the edge. And
-  `mergesrf` (Rhino's MergeSrf) takes two untrimmed surfaces that share
-  an edge — a panel and its blend, a surface and an extension from an
-  older build, a two-face polysurface — and gives one surface with one
-  net of control points: exactly when the two are really one surface
-  cut in two, otherwise fitted through both with the deviation reported.
 - **Rows put into a loft bend rather than fold.** A loft between two
   curves is degree 1 across — straight between them — so rows of
   control points put into that direction and dragged made corners,
@@ -45,7 +35,9 @@
   tracebacks — to `logs/` beside a source checkout or the user data
   directory; `latest.log` points at the newest and the last ten are
   kept. Help → Open Log Folder / Copy Log Path. "The screen went dark"
-  now comes with the traceback that did it.
+  now comes with the traceback that did it, and a beach ball with
+  every thread's stack: the log dumps them when the event loop stops
+  turning for four seconds.
 - **A row of control points comes off a surface.** `removeknot` takes
   surfaces now, with a Direction (U row, V column, Both) and the
   surface ghosted as it will be; and Delete on held surface control
@@ -54,13 +46,6 @@
   surface moved. Delete used to answer "Not a curve" and do nothing.
 - **Environments for the PBR mode.** One procedural studio lit
   everything; now the View card (mode Rendered (PBR), under More) and the
-  `environment` command offer Studio, Well-lit studio, Sunny day,
-  Sunset, Overcast and Warehouse, or an equirectangular .hdr/.png/.jpg
-  of your own, each with a Rotation about the model, an Exposure, and
-  the option of being drawn behind the model. The choice is the
-  scene's — one sky however many panes — and is saved with the file.
-- **Environments for the PBR mode.** One procedural studio lit
-  everything; now the Display panel (mode Rendered (PBR)) and the
   `environment` command offer Studio, Well-lit studio, Sunny day,
   Sunset, Overcast and Warehouse, or an equirectangular .hdr/.png/.jpg
   of your own, each with a Rotation about the model, an Exposure, and
@@ -78,15 +63,6 @@
   carries a chip of its own: drag it and the number runs into the
   input line with the gold ghost following; Enter takes it. Nothing
   per command, so it is there for all of them.
-- **A rolling run log.** Every launch writes a log of itself — machine
-  and driver, files opened, every command-line echo, what was selected
-  when, mouse buttons and keys in the viewport, Qt warnings and Python
-  tracebacks — to `logs/` beside a source checkout or the user data
-  directory; `latest.log` points at the newest and the last ten are
-  kept. Help → Open Log Folder / Copy Log Path. "The screen went dark"
-  now comes with the traceback that did it, and a beach ball with
-  every thread's stack: the log dumps them when the event loop stops
-  turning for four seconds.
 
 ### Changed
 
