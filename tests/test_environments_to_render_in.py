@@ -118,13 +118,15 @@ def win():
     w.close()
 
 
-def test_the_display_panel_offers_the_environments_in_pbr(win):
-    panel = win.display_panel
+def test_the_view_card_offers_the_environments_in_pbr(win):
+    panel = win.properties.view_card
     win.viewport.set_display_mode("shaded")
     panel.refresh()
     assert not panel.env_widget.isVisibleTo(panel)
     win.viewport.set_display_mode("pbr")
     panel.refresh()
+    if not panel.more_is_open():
+        panel.toggle_more()         # the environment waits behind More
     assert panel.env_widget.isVisibleTo(panel)
     labels = [panel.env_box.itemText(i) for i in range(panel.env_box.count())]
     assert "Sunny day" in labels and "Warehouse" in labels

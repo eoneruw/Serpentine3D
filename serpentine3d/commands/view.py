@@ -642,12 +642,12 @@ def cmd_pbr(ctx):
 
 
 def _set_environment(ctx, env: dict):
-    """The scene's environment, every pane repainted, the Display panel
+    """The scene's environment, every pane repainted, the View card
     told — the one road for the command and its chips."""
     ctx.scene.set_environment(**env)
-    dialog = getattr(ctx.window, "_display_settings", None)
-    if dialog is not None:                 # the settings window, if open
-        dialog.panel.refresh()
+    card = getattr(getattr(ctx.window, "properties", None), "view_card", None)
+    if card is not None:
+        card.refresh()
 
 
 @command("environment", aliases=("env", "skybox"), mutates=False)

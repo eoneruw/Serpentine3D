@@ -5,6 +5,13 @@
 ### Added
 
 - **Environments for the PBR mode.** One procedural studio lit
+  everything; now the View card (mode Rendered (PBR), under More) and the
+  `environment` command offer Studio, Well-lit studio, Sunny day,
+  Sunset, Overcast and Warehouse, or an equirectangular .hdr/.png/.jpg
+  of your own, each with a Rotation about the model, an Exposure, and
+  the option of being drawn behind the model. The choice is the
+  scene's — one sky however many panes — and is saved with the file.
+- **Environments for the PBR mode.** One procedural studio lit
   everything; now the Display panel (mode Rendered (PBR)) and the
   `environment` command offer Studio, Well-lit studio, Sunny day,
   Sunset, Overcast and Warehouse, or an equirectangular .hdr/.png/.jpg

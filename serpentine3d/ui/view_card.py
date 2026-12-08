@@ -21,10 +21,11 @@ from PySide6.QtCore import QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtGui import (QBrush, QColor, QFont, QIcon, QPainter, QPen,
                            QPixmap, QRadialGradient)
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox,
-                               QFrame, QGridLayout, QHBoxLayout, QLabel,
+                               QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QPushButton, QScrollArea, QSizePolicy, QSlider,
                                QToolButton, QVBoxLayout, QWidget)
 
+from . import ibl
 from . import stereo as _stereo
 from . import theme
 from .camera import FRAME_ASPECTS, ISO_CORNERS, SENSORS
@@ -48,6 +49,8 @@ PLANES = (("world", "World", "World Top"), ("front", "Front", "World Front"),
           ("back", "Back", "World Back"), ("right", "Right", "World Right"),
           ("left", "Left", "World Left"))
 LENS_PRESETS = (18, 24, 35, 50, 85, 135)
+#: The environment list's last entry: pick an equirectangular image of your own.
+_CUSTOM_ENV = "__custom__"
 LENS_SLIDER_MM = (10.0, 200.0)
 
 _LABEL_WIDTH = 72
@@ -432,6 +435,40 @@ class ViewCard(QWidget):
         self._row(grid, "", self.edges_box)
         col.addLayout(grid)
 
+        # the environment, for the PBR mode: what it lights and reflects
+        self.env_widget = QWidget()
+        env = self._grid()
+        self.env_widget.setLayout(env)
+        self.env_box = QComboBox()
+        for name in ibl.environment_names():
+            self.env_box.addItem(ibl.environment_label(name), name)
+        self.env_box.addItem("Image file…", _CUSTOM_ENV)
+        self.env_box.setToolTip("What the PBR mode lights and reflects. "
+                                "Image file: an equirectangular .hdr, "
+                                ".png or .jpg of your own.")
+        self.env_box.currentIndexChanged.connect(self._env_picked)
+        self._row(env, "Environment", self.env_box)
+        self.exposure = QSlider(Qt.Orientation.Horizontal)
+        self.exposure.setRange(10, 300)          # x0.01
+        self.exposure.setToolTip("Brighter or darker, the way a camera's "
+                                 "exposure is")
+        self.exposure.valueChanged.connect(
+            lambda v: self._set_env(exposure=v / 100.0))
+        self._row(env, "Exposure", self.exposure)
+        self.rotation = QSlider(Qt.Orientation.Horizontal)
+        self.rotation.setRange(0, 359)
+        self.rotation.setToolTip("Turn the environment around the model, "
+                                 "to move the reflections")
+        self.rotation.valueChanged.connect(
+            lambda v: self._set_env(rotation=float(v)))
+        self._row(env, "Rotation", self.rotation)
+        self.sky_box = QCheckBox("Environment behind the model")
+        self.sky_box.setToolTip("Draw the environment as the backdrop")
+        self.sky_box.toggled.connect(
+            lambda on: self._set_env(background=bool(on)))
+        self._row(env, "", self.sky_box)
+        col.addWidget(self.env_widget)
+
         # what a sheet has no use for
         self.more_model = QWidget()
         grid = self._grid()
@@ -658,6 +695,55 @@ class ViewCard(QWidget):
                     with QSignalBlocker(box):
                         box.setValue(float(value))
 
+    # -- the environment --
+
+    def _set_env(self, **changes):
+        if self._loading:
+            return
+        vp = self.viewport()
+        scene = getattr(vp, "scene", None) if vp is not None else None
+        if scene is not None:
+            scene.set_environment(**changes)      # every pane hears of it
+
+    def _env_picked(self, _index):
+        if self._loading:
+            return
+        name = self.env_box.currentData()
+        if name == _CUSTOM_ENV:
+            path, _ = QFileDialog.getOpenFileName(
+                self, "Environment image",
+                filter="Images (*.hdr *.png *.jpg *.jpeg *.exr)")
+            if not path:
+                self.refresh()          # back to what it was
+                return
+            name = path
+        self._set_env(name=name)
+        self.refresh()
+
+    def _read_environment(self, vp):
+        self.env_widget.setVisible(vp.display_mode == "pbr")
+        env = vp.environment_settings() if hasattr(
+            vp, "environment_settings") else {}
+        name = str(env.get("name", "studio"))
+        i = self.env_box.findData(name)
+        if i < 0:
+            # a picture of the user's own: shown by its file name
+            i = self.env_box.findData(_CUSTOM_ENV)
+            self.env_box.setItemText(i, ibl.environment_label(name))
+        else:
+            self.env_box.setItemText(self.env_box.findData(_CUSTOM_ENV),
+                                     "Image file…")
+        with QSignalBlocker(self.env_box):
+            self.env_box.setCurrentIndex(i)
+        with QSignalBlocker(self.exposure):
+            self.exposure.setValue(int(round(
+                float(env.get("exposure", 0.8)) * 100)))
+        with QSignalBlocker(self.rotation):
+            self.rotation.setValue(int(round(
+                float(env.get("rotation", 0.0))) % 360))
+        with QSignalBlocker(self.sky_box):
+            self.sky_box.setChecked(bool(env.get("background", False)))
+
     def refresh(self):
         vp = self.viewport()
         self.setVisible(vp is not None)
@@ -682,6 +768,7 @@ class ViewCard(QWidget):
             b.setChecked(override is value)
         with QSignalBlocker(self.edges_box):
             self.edges_box.setChecked(vp.shows_edges())
+        self._read_environment(vp)
 
         for w in (self.key_rows, self.more_model):
             w.setVisible(model)
