@@ -30,10 +30,50 @@ Point = tuple[float, float, float]
 
 # --------------------------------------------------------------- input requests
 
+@dataclass
+class Scrub:
+    """A number as an option: a chip you drag rather than a list you cycle.
+
+    `choices={"Bulge": Scrub(1.0, 0.05, 5.0)}` shows Bulge=1 beside the
+    prompt; dragging it left and right runs the value between the
+    limits, `step` per pixel, and Bulge=2 typed still works. Read it
+    with `ctx.option("Bulge", "1")` like any option, and give the
+    request an `on_option` to hear each change as it happens.
+    """
+    default: float
+    minimum: float | None = None
+    maximum: float | None = None
+    step: float = 0.01               # per pixel of drag
+    integer: bool = False            # whole numbers only (a count)
+
+    def clamp(self, value: float) -> float:
+        if self.integer:
+            value = float(round(value))
+        if self.minimum is not None:
+            value = max(self.minimum, value)
+        if self.maximum is not None:
+            value = min(self.maximum, value)
+        return value
+
+    def parse(self, text: str) -> float:
+        return self.clamp(float(text))
+
+
+def option_default(values):
+    """The value an option starts at: the first of a list, a Scrub's own."""
+    if isinstance(values, Scrub):
+        return f"{values.default:g}"
+    return values[0]
+
+
 class Req:
     prompt: str = ""
-    choices: dict | None = None      # {"Cap": ["Yes","No"]} option chips
+    choices: dict | None = None      # {"Cap": ["Yes","No"]} option chips;
+                                     # a Scrub(...) value is a draggable one
     preview_fn = None                # callable(value) -> shape for ghosts
+    on_option = None                 # callable(name, value): an option
+                                     # changed while this prompt waits, for
+                                     # a command that rebuilds live
 
 
 @dataclass
@@ -59,6 +99,8 @@ class PointReq(Req):
                                           # rubber_from whichever way (a
                                           # radius): the cursor aims it
     allow_number: bool = False            # bare number returns the float
+    on_option: object = None
+
     radial: bool = False                  # asks for a radius: 'd=20' and
                                           # 'r=15' answer it (pick_radius)
     option_changed: object = None         # update constraints before notifying;
@@ -115,6 +157,8 @@ class NumberReq(Req):
     minimum: float | None = None
     choices: dict | None = None
     preview_fn: object = None
+    on_option: object = None
+
 
 
 @dataclass
@@ -134,6 +178,8 @@ class IntReq(Req):
     minimum: int | None = None
     choices: dict | None = None
     preview_fn: object = None
+    on_option: object = None
+
 
 
 @dataclass
@@ -242,6 +288,7 @@ class SelectReq(Req):
     # Enter or a right-click with fewer than min_count picked ends the
     # command rather than asking again: Join with one curve is done.
     too_few_ends: bool = False
+    on_option: object = None
 
 
 def _is_length(text: str, units: str) -> bool:
@@ -1255,8 +1302,15 @@ class CommandProcessor:
             return False
         return getattr(req, "number_option", "") == name or len(values) == 1
 
-    def set_option(self, name: str, value: str | None = None):
-        """Set (or cycle) a persistent option of the running command."""
+    def set_option(self, name: str, value: str | None = None,
+                   quiet: bool = False):
+        """Set (or cycle) a persistent option of the running command.
+
+        A Scrub option takes a number (clamped to its limits) and has
+        nothing to cycle. `quiet` is for a chip being dragged: the value
+        lands and the command hears of it, but the history is not told
+        a hundred times on the way — the drag's end says it once.
+        """
         req = self.request
         if req is None or not getattr(req, "choices", None):
             return False
@@ -1270,9 +1324,16 @@ class CommandProcessor:
         if opt_name is None:
             return False
         values = req.choices[opt_name]
-        if value is None and not values:
+        if isinstance(values, Scrub):
+            if value is None:
+                return False         # a number has nothing to cycle
+            try:
+                value = f"{values.parse(value):g}"
+            except (TypeError, ValueError):
+                return False
+        elif value is None and not values:
             return False         # nothing to cycle through
-        if value is None:            # cycle
+        elif value is None:            # cycle
             cur = self.command_options.get(opt_name, values[0])
             idx = (values.index(cur) + 1) % len(values) \
                 if cur in values else 0
@@ -1308,9 +1369,19 @@ class CommandProcessor:
         if (self.active is not None and not self._applying_macro_args
                 and opt_name not in self.active.per_run_options):
             set_sticky(self.ctx, self.active.name, opt_name, value)
-        if self.journal is not None:
+        if self.journal is not None and not quiet:
             self.journal.option(opt_name, value)
-        self.ctx.echo(f"{opt_name}={value}")
+        if not quiet:
+            self.ctx.echo(f"{opt_name}={value}")
+        hear = getattr(req, "on_option", None)
+        if hear is not None:
+            try:
+                hear(opt_name, value)
+            except geometry.GeometryError as exc:
+                # a drag passes through values that will not build;
+                # the history hears about the one it lands on
+                if not quiet:
+                    self.ctx.echo(f"{opt_name}={value}: {exc}")
         self._notify()
         return True
 
@@ -1558,8 +1629,65 @@ class CommandProcessor:
         req = self.request
         if req is None or not getattr(req, "choices", None):
             return []
-        return [(n, self.command_options.get(n, v[0] if v else ""))
+        return [(n, self.command_options.get(n, option_default(v)))
                 for n, v in req.choices.items()]
+
+    def wants_number(self) -> bool:
+        """Whether the current prompt takes a number at all — so a caller
+        can skip measuring the model for number_scrub's step when it
+        does not."""
+        req = self.request
+        return (isinstance(req, (IntReq, NumberReq))
+                or (isinstance(req, PointReq) and (
+                    req.number_from is not None or req.axis_lock is not None
+                    or req.allow_number)))
+
+    def number_scrub(self, scale: float = 100.0):
+        """The number the current prompt would take, as something to drag.
+
+        (label, Scrub) for a prompt that takes a number — a NumberReq,
+        an IntReq, a LengthReq, or a PointReq that reads a bare number
+        as a distance (number_from, axis_lock, allow_number) — or None.
+        The chip beside the prompt drags this into the input line, and
+        the ghost the prompt already draws for typed text follows, so
+        every fillet radius, offset distance and extrusion height can
+        be found by eye. `scale` is roughly how big the model is, for
+        a drag step that suits it.
+        """
+        req = self.request
+        if req is None:
+            return None
+        label = format_prompt(req).split(" (")[0].split(" <")[0]
+        label = label.split(", or ")[0].strip()
+        low = label.lower()
+        if isinstance(req, IntReq):
+            d = float(req.default if req.default is not None else 1)
+            return label, Scrub(d, req.minimum, None, step=0.125,
+                                integer=True)
+        if isinstance(req, NumberReq):        # LengthReq included
+            d = float(req.default if req.default is not None else 0.0)
+            step = max(abs(d), 1.0) / 100.0
+            if isinstance(req, LengthReq):
+                step = max(scale, 1.0) / 400.0
+            return label, Scrub(d, req.minimum, None, step=step)
+        if isinstance(req, PointReq) and (req.number_from is not None
+                                          or req.axis_lock is not None
+                                          or req.allow_number):
+            step = max(scale, 1.0) / 400.0
+            if "factor" in low:
+                step = 0.01                   # a ratio, not a length
+            elif "angle" in low:
+                step = 0.5                    # degrees
+            return label, Scrub(0.0, None, None, step=step)
+        return None
+
+    def option_scrub(self, name: str):
+        """The Scrub behind an option chip, or None for a list one."""
+        req = self.request
+        if req is None or not getattr(req, "choices", None):
+            return None
+        v = req.choices.get(name)
+        return v if isinstance(v, Scrub) else None
 
     def prompt_text(self) -> str:
         if self.request is None:
