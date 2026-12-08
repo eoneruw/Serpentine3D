@@ -12,7 +12,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `booleandifference` (`difference`, `bd`) | Booleandifference |
 | `booleanintersection` (`intersection`, `bi`) | Booleanintersection |
 | `booleanunion` (`union`, `bu`) | Booleanunion |
-| `curveboolean` (`curvebool`) | Closed curves around the regions of overlapping planar curves. KeepObjects leaves the curves it worked from in place. |
+| `curveboolean` (`curvebool`) | Closed curves around the regions of overlapping planar curves. |
 
 ## Camera
 
@@ -69,14 +69,14 @@ Commands that need a file open a filtered chooser by default. Append
 | `area` | Area |
 | `back` | Back |
 | `bottom` | Bottom |
-| `clippingplane` (`clip`) | Place a rectangular clipping plane parallel to the CPlane through the first corner. |
+| `clippingplane` (`clip`) | Place a rectangular clipping plane parallel to the CPlane through |
 | `cplane` | Reposition the construction plane (drawing plane + grid). |
 | `curvature` | Curvature |
 | `curvatureanalysis` (`curvmap`) | Curvatureanalysis |
-| `disableclippinginview` (`dcv`) | Switch clipping planes off in the view you are in (the pane, or the detail you are inside) and leave them cutting every other view. |
+| `disableclippinginview` (`dcv`) | Switch clipping planes off in the view you are in (the pane, or the |
 | `disableclippingplane` (`dcc`) | Pause clipping planes (they stay in the scene, the cut stops). |
 | `distance` (`dist`) | Distance |
-| `enableclippinginview` (`ecv`) | Switch clipping planes back on in the view you are in (the pane, or the detail you are inside). |
+| `enableclippinginview` (`ecv`) | Switch clipping planes back on in the view you are in (the pane, or |
 | `enableclippingplane` (`ecc`) | Re-enable paused clipping planes. |
 | `floatviewport` (`floatvp`) | Open a floating viewport window (drag it to another monitor). |
 | `front` | Front |
@@ -86,7 +86,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `gumball` | Gumball |
 | `gumballalignment` | Choose what the gumball's axes follow: the CPlane, the object, the world or the view. |
 | `isocurves` (`showisocurves`) | Show or hide the wires across surfaces in this viewport. |
-| `isometric` (`iso`) | Isometric, from the corner the pane was last given; a word after it picks the corner (`isometric backleft`, `iso fl`) without asking. |
+| `isometric` (`iso`) | Isometric, from the corner the pane was last given; a word after it |
 | `left` | Left |
 | `length` (`len`) | Length |
 | `maxviewport` (`max`, `maximizeviewport`) | Give the pane you are in the whole window; again puts it back. |
@@ -102,8 +102,8 @@ Commands that need a file open a filtered chooser by default. Append
 | `printcheck` (`printinfo`) | Check selected objects for 3D-print readiness: watertight, manifold, |
 | `radius` | Radius of curvature of a curve at a picked point. |
 | `raytraced` (`raytrace`) | A live path-traced view of the model, rendered by Cycles. |
-| `render` | Render the active view with Cycles and save it as a PNG. |
 | `redoview` | Go forward again through the views `undoview` stepped back through. |
+| `render` | Render the active view with Cycles and save it as a PNG. |
 | `rendered` | Environment-lit display with materials and a ground shadow. |
 | `right` | Right |
 | `selclippingplane` | Select every clipping plane object. |
@@ -136,11 +136,11 @@ Commands that need a file open a filtered chooser by default. Append
 | `detail` | Detail |
 | `detailborder` | Detailborder |
 | `detaildelete` | Detaildelete |
-| `detaillock` | Lock or unlock a detail's view and scale; its frame still moves |
+| `detaillock` | Lock or unlock a detail's view and scale; its frame still moves. |
 | `detailmode` | Detailmode |
 | `detailscale` | Detailscale |
 | `detailsection` | Detailsection |
-| `dim` (`dimension`, `dimlinear`) | Dim |
+| `dim` (`dimension`, `dimlinear`, `dimaligned`) | Dim |
 | `dimangle` (`dimangular`) | Dimangle |
 | `dimdiameter` (`dimdia`) | Dimdiameter |
 | `dimradius` (`dimr`) | Dimradius |
@@ -149,9 +149,8 @@ Commands that need a file open a filtered chooser by default. Append
 | `exportdxf` | Export the active layout sheet (or the model) to DXF. |
 | `exportpdf` (`pdf`) | Exportpdf |
 | `exportsvg` | Exportsvg |
-| `hideindetail` | Inside a detail, hide the objects you pick in that detail only, as Rhino's HideInDetail does. |
-| `hatch` | Fill a region with a pattern, on a sheet or in the model, starting from its layer's hatch. Curves that cross ask which of the regions they make to fill (All, or Alt+A, for every one). The popup shows the hatch it would make while it is open. |
-| `hatchpatterns` (`loadpat`) | Load installs the hatch patterns in a .pat file, offered in every drawing from then on; Delete takes one off again. A drawing saves the patterns it uses. |
+| `hatch` | Fill a region with a pattern: on a sheet, as it always was, and in |
+| `hatchpatterns` (`loadpat`, `loadhatchpatterns`) | Hatch patterns from .pat files (#92): Load installs the patterns in |
 | `layout` | Layout |
 | `leader` | Leader |
 | `make2d` | Make2d |
@@ -159,9 +158,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `revision` | Add a row to this sheet's revision table (drawn by the title block). |
 | `scalebar` | Scalebar |
 | `sheetindex` | Place an index of all sheets as a note on the current layout. |
-| `showindetail` | Inside a detail, show every object it has hidden. |
-| `showselectedindetail` | Inside a detail, show the objects you pick of those it has hidden. |
-| `text` (`note`) | Place text: a note on a sheet, editable lettering in the model. |
+| `text` (`note`, `textobject`, `textcurves`) | Place text: a note on a sheet, editable lettering in the model. |
 | `titleblock` | Titleblock |
 
 ## Editing
@@ -169,20 +166,21 @@ Commands that need a file open a filtered chooser by default. Append
 | Command | Does |
 |---|---|
 | `boundingbox` (`bb`) | Create the world-aligned bounding box of the selection. |
-| `chamfer` | Bevel the corner between two curves (or inside a polyline) with straight cut-offs (`Trim=Yes/No`, supports `d1,d2`), or bevel solid edges. |
+| `chamfer` | Bevel the corner between two curves (or within a polyline) with straight cut-offs. |
 | `chamfercorners` | Bevel every sharp corner of a polyline at once with one distance. |
 | `delete` (`del`, `erase`) | Delete |
 | `dir` | Show which way curves run and which way surfaces face. |
 | `explode` (`x`) | Explode |
-| `fillet` | Round the corner between two curves, or edges of a selected solid/surface. Pick each curve near the corner you mean. Radius and Trim stay on the prompt and can be changed between the picks (a typed number is the radius, `t` flips Trim), and both are remembered until the program is started again. Radius 0 gives a sharp corner: the curves are cut back, or carried out, to the point they cross at. |
-| `filletcorners` | Round every corner of a polyline at once with one radius — straight and arc pieces both round. |
+| `fillet` | Round the corner between two curves, or fillet a solid's edges. |
+| `filletcorners` | Round every corner of a polyline at once, straight and arc pieces alike. |
 | `flip` | Turn curves round and surfaces inside out, as Rhino's Flip does. |
-| `hide` | Hide the objects you pick, in the model and in every detail. |
-| `insertknot` (`insertcontrolpoint`) | Add a control point to a curve without moving the curve. |
+| `hide` | Hide |
+| `hideindetail` | Hide the objects you pick in the detail you are inside, and nowhere |
+| `insertknot` (`insertcontrolpoint`) | Add a control point to a curve or a row of them to a surface. |
 | `join` (`j`) | Join |
 | `layer` | Layer |
 | `material` (`mat`) | Give objects a look: a preset such as Gold or Diamond, or your own. |
-| `offset` | Offset a planar curve (`BothSides=No/Yes`, `Cap=None/Flat/Round`). |
+| `offset` | Offset a planar curve; BothSides offsets both ways, Cap closes open ends. |
 | `plugins` | List loaded plugins and where they came from. |
 | `rebuild` | Rebuild |
 | `recordhistory` (`history`) | Toggle record history: loft/extrude/revolve outputs rebuild when |
@@ -192,8 +190,10 @@ Commands that need a file open a filtered chooser by default. Append
 | `rename` | Rename |
 | `selall` (`sa`) | Selall |
 | `selnone` (`sn`) | Selnone |
-| `show` (`unhide`) | Show every hidden object. |
-| `showselected` (`unhideselected`) | Show the hidden objects you pick, with them on show while you choose, as Rhino's ShowSelected does. |
+| `show` (`unhide`) | Show every hidden object. What was selected stays selected: hiding |
+| `showindetail` | Show everything the detail you are inside has hidden. What was |
+| `showselected` (`unhideselected`) | Show the hidden objects you pick and leave the rest hidden. |
+| `showselectedindetail` | Show the objects you pick of those the detail you are inside has |
 | `smooth` | Relax a curve's control points toward their neighbours. |
 | `split` | Split |
 | `trim` (`tr`) | Cut objects with the cutters and take away the part clicked. |
@@ -227,14 +227,14 @@ Commands that need a file open a filtered chooser by default. Append
 | `bringforward` (`bringforwards`) | Nudge the selected objects one step towards the front. |
 | `bringtofront` (`bf`) | Draw the selected objects on top of overlapping ones. |
 | `changelayer` (`tolayer`) | Move objects to a layer by name (created if missing). |
-| `copytolayer` | Copy objects to a layer by name (created if missing); the originals stay put. Also on a layer's right-click menu as "Copy N objects to <layer>". |
+| `copytolayer` | Copy objects to a layer by name (created if missing). |
 | `count` | Count objects: totals by block, kind and layer (for takeoffs). |
-| `getusertext` | Report the user text on the selected objects, as Rhino's GetUserText does: one key's value, or with Enter every key. |
-| `group` | Group objects and keep them selected. |
+| `getusertext` | Report the user text on the selected objects, as Rhino's |
+| `group` | Group |
 | `insert` | Insert |
 | `linetype` (`lt`, `setlinetype`) | Set the dash style of selected objects (Continuous/Dashed/…/ByLayer). |
-| `lock` | Lock what is picked, in the model or on a sheet: still drawn and snapped to, but not pickable. |
-| `lockother` | Lock everything except what you picked, as Rhino's LockOther does (on a sheet, the rest of that sheet). |
+| `lock` | Lock what is picked: still drawn and snapped to, but not pickable. |
+| `lockother` | Lock everything except what you picked, as Rhino's LockOther does. |
 | `matchprops` (`matchproperties`) | Copy an object's layer, colour, material, print width and hatch. |
 | `meshtobrep` | Convert mesh objects into exact BREP shells (slow for big meshes). |
 | `pointcloud` (`pc`) | Point clouds: `info` says what a scan holds; `subsample` keeps an |
@@ -243,9 +243,9 @@ Commands that need a file open a filtered chooser by default. Append
 | `sectionhatch` (`sectionstyle`) | Set how a section cut through selected objects is filled. |
 | `sendbackward` (`sendbackwards`) | Nudge the selected objects one step towards the back. |
 | `sendtoback` (`sb`) | Draw the selected objects behind overlapping ones. |
-| `setusertext` (`setattributeusertext`) | Set a key of user text on the selected objects, as Rhino's SetUserText does. |
-| `ungroup` | Ungroup objects and keep them selected. |
-| `unlockall` (`unlock`) | Unlock every locked object and every locked sheet item. |
+| `setusertext` (`setattributeusertext`) | Set a key of user text on the selected objects, as Rhino's |
+| `ungroup` | Ungroup |
+| `unlockall` (`unlock`) | Unlock every locked object, and every locked item on every sheet, |
 | `what` | Report details of the selected objects. |
 
 ## Selection
@@ -260,7 +260,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `seldup` | Select later duplicates of identical, identically-placed objects. |
 | `selfilter` (`selectionfilter`) | Restrict viewport picking to one kind of object (Off = anything). |
 | `selfiltertoggle` (`sft`) | Pause/resume the selection filter without changing its kind. |
-| `selhatch` (`selhatches`) | Select every hatch. |
+| `selhatch` (`selhatches`) | Selhatch |
 | `sellast` | Sellast |
 | `sellayer` | Sellayer |
 | `selname` | Select objects whose name contains the given text. |
@@ -280,7 +280,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `cap` | Cap |
 | `chamferedge` (`che`) | Chamferedge |
 | `contour` | Contour |
-| `filletedge` (`fe`) | Fillet edges. Ctrl+Shift-click edges first to fillet only those; the radius may be `start,end` or `u:r;u:r;…` for a variable law along the smooth chain, straight between points on request. |
+| `filletedge` (`fe`) | Fillet edges. Ctrl+Shift-click edges first to fillet only those; |
 | `intersect` (`int`) | Intersect |
 | `mergeallcoplanarfaces` (`mergeallfaces`) | Fuse coplanar neighbouring faces of each selected polysurface. |
 | `pushpull` (`pp`, `moveface`) | SketchUp-style push/pull on a planar face. |
@@ -293,7 +293,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `box` | Box from a base and height; Center spreads the base evenly. |
 | `cone` | Cone |
 | `cylinder` (`cyl`) | Cylinder |
-| `pyramid` | N-sided regular pyramid; NumSides, Inscribed/Circumscribed, or Edge. |
+| `pyramid` | N-sided regular pyramid; Inscribed, Circumscribed, or Edge. |
 | `sphere` (`sph`) | Sphere from center and radius; 2Point spans a diameter instead. |
 | `torus` | Torus |
 
@@ -320,7 +320,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `project` | Project |
 | `pull` | Pull |
 | `revolve` (`rev`) | Revolve |
-| `shell` | Hollow a solid out, keeping its outside. Click the solid on the face to open, or Ctrl+Shift-click faces first to open several; a solid named rather than clicked is shelled closed, hollow inside. |
+| `shell` | Hollow a solid, leaving it open at the face(s) you pick. |
 | `sweep1` (`sweep`) | Sweep1 |
 | `sweep2` | Sweep2 |
 | `unrollsrf` (`unroll`) | Unrollsrf |
@@ -330,21 +330,22 @@ Commands that need a file open a filtered chooser by default. Append
 
 | Command | Does |
 |---|---|
-| `align` | Align objects' bounding boxes in the CPlane (`Left`, `Right`, `Top`, `Bottom`, `HorizCenter`, `VertCenter`, `Concentric`), to the selection or a picked point; a group moves as one. |
+| `align` | Align objects' bounding boxes in the active CPlane. |
 | `array` | Array |
 | `arraypath` (`arraycrv`) | Arraypath |
 | `arraypolar` | Arraypolar |
-| `copy` (`co`, `cp`) | Copy objects; Vertical constrains copies along the CPlane normal. |
-| `distribute` | Space 3+ objects evenly along a CPlane axis (`XAxis`, `YAxis`, `ZAxis`) or a picked `Direction`, by equal gaps or equal centres (`Mode=Gap/Centers`); a group moves as one. |
-| `mirror` (`mi`) | Mirror (`Copy=Yes/No`). |
-| `move` (`m`) | Move objects or held parts; Vertical constrains movement along the CPlane normal. |
-| `orient` (`o2`) | Remap objects from two reference points to two target points (`Copy=No/Yes`, `Scale=No/Yes`). |
-| `orient3pt` (`o3`) | Remap objects from three reference points to three target points (`Copy=No/Yes`). |
+| `copy` (`co`, `cp`) | Copy |
+| `distribute` | Space 3+ objects evenly along a CPlane axis or picked direction. |
+| `mirror` (`mi`) | Mirror |
+| `move` (`m`) | Move |
+| `orient` (`o2`) | Remap objects from two reference points to two target points |
+| `orient3pt` (`o3`) | Remap objects from three reference points to three target points |
 | `projecttocplane` (`flatten`) | Flatten curves/surfaces/points onto the construction plane. |
-| `rotate` (`ro`) | Rotate around the CPlane normal (`Copy=No/Yes`): type an angle, or pick reference directions. |
-| `rotate3d` (`ro3`) | Rotate around an arbitrary axis picked as two points (`Copy=No/Yes`). |
-| `scale` (`sc`) | Scale about a base point (`Copy=No/Yes`): type a factor, or pick reference points. |
-| `scale1d` | Stretch along one direction (`Copy=No/Yes`). |
-| `scale2d` | Scale in the CPlane only (`Copy=No/Yes`). |
-| `scalenu` | Scale by a different amount along each axis (`Copy=No/Yes`): type three factors or pick reference points. |
-| `setpt` (`setpoints`) | Set chosen X/Y/Z coordinates on objects or held faces, edges and curve segments, with live previews. |
+| `rotate` (`ro`) | Rotate around the CPlane normal: type an angle, or pick a |
+| `rotate3d` (`ro3`) | Rotate around an arbitrary axis picked as two points: type an |
+| `scale` (`sc`) | Scale about a base point: type a factor, or grab a reference |
+| `scale1d` | Stretch along one direction only: type a factor and it stretches |
+| `scale2d` | Scale in the CPlane only (thickness along the CPlane normal is |
+| `scalenu` | Scale by a different amount along each axis: type the three |
+| `setpt` (`setpoints`) | Force chosen coordinates of every control point to one value — |
+
