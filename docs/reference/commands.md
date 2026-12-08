@@ -168,6 +168,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `boundingbox` (`bb`) | Create the world-aligned bounding box of the selection. |
 | `chamfer` | Bevel the corner between two curves (or within a polyline) with straight cut-offs. |
 | `chamfercorners` | Bevel every sharp corner of a polyline at once with one distance. |
+| `changedegree` | Raise the degree of a curve or surface without moving it. |
 | `delete` (`del`, `erase`) | Delete |
 | `dir` | Show which way curves run and which way surfaces face. |
 | `explode` (`x`) | Explode |
@@ -186,7 +187,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `recordhistory` (`history`) | Toggle record history: loft/extrude/revolve outputs rebuild when |
 | `redo` | Redo |
 | `removecontrolpoint` | Delete the control points you are holding, as Delete does. |
-| `removeknot` | Take a knot out of a curve, or a row (Direction U/V/Both) out of a surface, and say how far it moved. Delete on held surface points takes their row out too. |
+| `removeknot` | Take a knot out of a curve, or a row out of a surface, and say |
 | `rename` | Rename |
 | `selall` (`sa`) | Selall |
 | `selnone` (`sn`) | Selnone |
