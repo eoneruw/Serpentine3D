@@ -7194,7 +7194,8 @@ class Viewport(QOpenGLWidget):
             if self.point_mode:
                 self._log_pick("a point for the running command")
                 return
-            if subobject_chord(ev.modifiers()):
+            mods = ev.modifiers()
+            if subobject_chord(mods):
                 self._toggle_subobject_at(pos)
                 return
             hits = self.pick_hits(pos.x(), pos.y())
