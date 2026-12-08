@@ -37,9 +37,15 @@ from ..core.layout import (DETAIL_VIEWS, PAPER_SIZES, SECTION_FILLS,
                            hatch_patterns_of, parse_scale, pattern_label,
                            scale_presets, section_fills_of, sheet_label)
 from ..core.dimension import DimensionShape
+from ..core.linetype import LINETYPES
 from ..core.text import TextShape
-from .camera import STANDARD_VIEWS
+from ..utils.units import (TO_MM, format_paper_length, format_paper_size,
+                           paper_units)
+from . import icons, theme
+from .dock_title import DockTitleBar
 from .layout_view import LINE_VISIBLE
+from .view_card import ViewCard
+from .object_chooser import kind_label
 
 
 class CustomMaterialDialog(QDialog):
@@ -89,14 +95,6 @@ class CustomMaterialDialog(QDialog):
         if dlg.exec() == QDialog.DialogCode.Accepted:
             return dlg.material()
         return None
-from ..core.linetype import LINETYPES
-from ..utils.units import (TO_MM, format_paper_length, format_paper_size,
-                           paper_units)
-from . import icons, theme
-from .dock_title import DockTitleBar
-from .layout_view import LINE_VISIBLE
-from .view_card import ViewCard
-from .object_chooser import kind_label
 
 # What the layer page offers for its two widths. Typed values work too; these
 # are the ones worth a click. Screen widths are pixels, print widths the
@@ -2613,6 +2611,7 @@ class PropertiesPanel(QWidget):
             else "Remove the override, use layer colour")
 
     def _refresh_model(self):
+        objs = self.selection.objects()
         obj = self._selected()
 
         self.layer_combo.clear()
