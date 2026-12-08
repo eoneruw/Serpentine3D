@@ -25,6 +25,24 @@
   [code signing policy](docs/code-signing-policy.md) says what is signed and
   by whom.
 
+### Fixed
+
+- **BlendSrf asks for its edges, shows the blend, and takes a bulge.**
+  Run with nothing picked it printed an instruction and ended; with two
+  edges that would not take a tangent blend it raised. Both looked like
+  a command doing nothing. Now it prompts for the two edges when it has
+  to, puts the blend on screen at once, and stays open for a Bulge
+  (type a number: 1 is the even S-curve, less is tauter, more bellies
+  out — it ghosts as you type) and a Continuity (Tangent or Position);
+  Enter keeps it, Escape takes it away. Bulge is a chip you drag and
+  the blend follows as you go; Continuity flips on a click; Sections
+  is a chip too, and says how many rows of control points the blend
+  has along the edge (sections + 2) — fewer to pull on by hand, more
+  to hug a wavy edge. The blend is one B-spline surface: a cubic
+  Bezier across, exactly the sections, tangent to both surfaces to
+  within thousandths of a degree at the default twelve. A pick it cannot use — an edge
+  of a mesh, a face — is named as the reason before it asks for more.
+
 ## 0.14.1 (2026-12-06)
 
 ### Added
@@ -2204,25 +2222,6 @@
   a snap type or the master toggle while drawing in Top, Front, Right or
   an extra viewport updates the live line and its next pick. The snap bar,
   settings and `osnap` command now use the same state in every pane.
-
-### Fixed
-
-- **BlendSrf asks for its edges, shows the blend, and takes a bulge.**
-  Run with nothing picked it printed an instruction and ended; with two
-  edges that would not take a tangent blend it raised. Both looked like
-  a command doing nothing. Now it prompts for the two edges when it has
-  to, puts the blend on screen at once, and stays open for a Bulge
-  (type a number: 1 is the even S-curve, less is tauter, more bellies
-  out — it ghosts as you type) and a Continuity (Tangent or Position);
-  Enter keeps it, Escape takes it away. Bulge is a chip you drag and
-  the blend follows as you go; Continuity flips on a click; Sections
-  is a chip too, and says how many rows of control points the blend
-  has along the edge (sections + 2) — fewer to pull on by hand, more
-  to hug a wavy edge. The blend is one B-spline surface: a cubic
-  Bezier across, exactly the sections, tangent to both surfaces to
-  within thousandths of a degree at the default twelve. A pick it cannot use — an edge
-  of a mesh, a face — is named as the reason before it asks for more.
-
 
 ## 0.9.1 — 2026-09-08
 
