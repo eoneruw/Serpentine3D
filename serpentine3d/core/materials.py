@@ -59,6 +59,12 @@ PRESETS: dict[str, dict] = {m["preset"]: m for m in (
             color=(0.15, 0.85, 0.4), transmission=1.0, ior=1.58),
     # glazed: a plastic-like body under a clear coat, in the object's colour
     _preset("Ceramic", 0.0, 0.3, coat=1.0),
+    # Paint is a coloured base under a glossy clear film; the PBR display
+    # draws the film as the sharp studio reflection over a soft coloured
+    # one, and Cycles as a coat. The other modes read the base alone.
+    dict(_preset("Carpaint", 0.1, 0.4, coat=1.0),
+         clearcoat=1.0, clearcoat_roughness=0.06),
+    _preset("Chrome", 1.0, 0.05),
 )}
 
 
