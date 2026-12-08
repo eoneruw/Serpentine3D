@@ -656,7 +656,7 @@ class MainWindow(QMainWindow):
                    lambda n=name: vp.go_to_view(n)).setEnabled(turnable)
         menu.addSeparator()
         for mode in vp.DISPLAY_MODES:
-            toggle(mode.capitalize(), vp.display_mode == mode,
+            toggle(vp.mode_label(mode), vp.display_mode == mode,
                    lambda m=mode: vp.set_display_mode(m))
         if vp.space == "model":
             toggle("Anaglyph Stereo", vp.stereo,
@@ -1161,6 +1161,8 @@ class MainWindow(QMainWindow):
                      lambda: self.run_command("rendered"))
         self._action(m_view, "Raytraced", None,
                      lambda: self.run_command("raytraced"))
+        self._action(m_view, "Rendered (PBR)", None,
+                     lambda: self.run_command("pbr"))
         self._action(m_view, "Technical", None,
                      lambda: self.run_command("technical"))
         m_view.addSeparator()
