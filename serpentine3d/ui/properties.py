@@ -17,10 +17,11 @@ from typing import NamedTuple
 from PySide6.QtCore import QEvent, QSignalBlocker, QSize, QTimer, Signal, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDoubleSpinBox, QFontComboBox,
-    QFormLayout, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit,
-    QPushButton, QSpinBox, QSplitter, QStackedWidget, QTabBar, QTableWidget,
-    QTableWidgetItem, QVBoxLayout, QWidget,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox,
+    QDoubleSpinBox, QFontComboBox, QFormLayout, QHBoxLayout, QHeaderView,
+    QLabel, QLineEdit, QPlainTextEdit, QPushButton, QSpinBox, QSplitter,
+    QStackedWidget, QTabBar, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QWidget,
 )
 
 from ..core import clipping
@@ -36,8 +37,8 @@ from ..core.layout import (DETAIL_VIEWS, PAPER_SIZES, SECTION_FILLS,
                            hatch_patterns_of, parse_scale, pattern_label,
                            scale_presets, section_fills_of, sheet_label)
 from ..core.dimension import DimensionShape
-from ..core.text import TextShape
 from ..core.linetype import LINETYPES
+from ..core.text import TextShape
 from ..utils.units import (TO_MM, format_paper_length, format_paper_size,
                            paper_units)
 from . import icons, theme
@@ -45,6 +46,55 @@ from .dock_title import DockTitleBar
 from .layout_view import LINE_VISIBLE
 from .view_card import ViewCard
 from .object_chooser import kind_label
+
+
+class CustomMaterialDialog(QDialog):
+    """The five numbers of a look, each a slider-less spin box with a plain
+    name, prefilled from the first selected object so a tweak starts from
+    what is there rather than from zero."""
+
+    FIELDS = (
+        ("metallic", "Metallic", 0.0, "0 = paint or plastic, 1 = bare metal"),
+        ("roughness", "Roughness", 0.5, "0 = mirror, 1 = chalk"),
+        ("opacity", "Opacity", 1.0, "1 = solid, lower for glass"),
+        ("clearcoat", "Clearcoat", 0.0,
+         "A glossy clear film over the base, as car paint has (PBR display)"),
+        ("clearcoat_roughness", "Clearcoat roughness", 0.1,
+         "How sharp the film's reflection is (PBR display)"),
+    )
+
+    def __init__(self, parent=None, current: dict | None = None):
+        super().__init__(parent)
+        self.setWindowTitle("Custom material")
+        form = QFormLayout(self)
+        self.spins = {}
+        current = current or {}
+        for key, label, default, tip in self.FIELDS:
+            spin = QDoubleSpinBox()
+            spin.setRange(0.0, 1.0)
+            spin.setSingleStep(0.05)
+            spin.setDecimals(2)
+            spin.setValue(float(current.get(key, default)))
+            spin.setToolTip(tip)
+            form.addRow(label, spin)
+            self.spins[key] = spin
+        self.spins["opacity"].setMinimum(0.05)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
+                                   | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    def material(self) -> dict:
+        return {key: round(spin.value(), 3) for key, spin in self.spins.items()}
+
+    @classmethod
+    def ask(cls, parent, current: dict | None) -> dict | None:
+        """The material chosen, or None if the dialog was dismissed."""
+        dlg = cls(parent, current)
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            return dlg.material()
+        return None
 
 # What the layer page offers for its two widths. Typed values work too; these
 # are the ones worth a click. Screen widths are pixels, print widths the
@@ -1120,6 +1170,19 @@ class PropertiesPanel(QWidget):
         self.detail_view_combo.model().item(0).setEnabled(False)
         self.detail_view_combo.setToolTip("View shown inside the selected detail")
         self.detail_view_combo.currentTextChanged.connect(self._change_detail_view)
+        # The look for the render modes: the same presets the `material`
+        # command offers, picked here without typing anything. Applies to
+        # every selected object, as the colour does.
+        from ..commands.edit import _MATERIAL_PRESETS
+        self.material_combo = QComboBox()
+        self.material_combo.addItem("None", None)
+        for name in _MATERIAL_PRESETS:
+            self.material_combo.addItem(name, name)
+        self.material_combo.addItem("Custom…", "Custom")
+        self.material_combo.setToolTip(
+            "How the surface looks in Rendered and PBR display; "
+            "Custom opens a dialog for the numbers")
+        self.material_combo.currentIndexChanged.connect(self._change_material)
 
         self.measure_label = QLabel("—")
         self.measure_label.setWordWrap(True)
@@ -1130,6 +1193,7 @@ class PropertiesPanel(QWidget):
         form.addRow("Name", self.name_edit)
         form.addRow("Layer", self.layer_combo)
         form.addRow("Colour", self.color_widget)
+        form.addRow("Material", self.material_combo)
         form.addRow("Print width (mm)", self.print_width_combo)
         form.addRow("Section hatch", self.section_hatch)
         self.section_look.add_rows(form)
@@ -2526,6 +2590,7 @@ class PropertiesPanel(QWidget):
         what it can answer.
         """
         self.form.setRowVisible(self.layer_combo, not (paper or detail))
+        self.form.setRowVisible(self.material_combo, not (paper or detail))
         self.form.setRowVisible(self.linetype_combo, paper)
         self.form.setRowVisible(self.lineweight_edit, paper)
         self.form.setRowVisible(self.scale_combo, detail)
@@ -2546,13 +2611,28 @@ class PropertiesPanel(QWidget):
             else "Remove the override, use layer colour")
 
     def _refresh_model(self):
+        objs = self.selection.objects()
         obj = self._selected()
 
         self.layer_combo.clear()
         for layer in self.scene.layers.all():
             self.layer_combo.addItem(layer.name, layer.id)
 
-        if obj is None:
+        if obj is None and len(objs) > 1:
+            # Several picked: a name and a measurement belong to one thing,
+            # but a colour and a material are what you give a group. The
+            # swatch shows the first one's; the reset stays live if any of
+            # them has an override to remove.
+            self.header.setText(f"{len(objs)} objects selected")
+            self._blank_editors()
+            self.layer_combo.setEnabled(False)
+            self.color_widget.setEnabled(True)
+            self._show_swatch(self._ink_of(objs[0]))
+            self.color_reset.setEnabled(any(o.color is not None for o in objs))
+            self.material_combo.setEnabled(True)
+            self._show_material(objs)
+        elif obj is None:
+            self.header.setText("No selection")
             self._blank_editors()
             self.layer_combo.setEnabled(False)
             self.user_text.show_for(None)
@@ -2567,6 +2647,8 @@ class PropertiesPanel(QWidget):
             self.color_widget.setEnabled(True)
             self._show_swatch(self._ink_of(obj))
             self.color_reset.setEnabled(obj.color is not None)
+            self.material_combo.setEnabled(True)
+            self._show_material([obj])
             self._show_own_looks(obj)
             self._show_clip_views(obj)
             self.form.setRowVisible(self.user_text, True)
@@ -2790,6 +2872,8 @@ class PropertiesPanel(QWidget):
         self.name_edit.setEnabled(False)
         self.color_widget.setEnabled(False)
         self.color_btn.setStyleSheet("")
+        self.material_combo.setEnabled(False)
+        self.material_combo.setCurrentIndex(-1)
         self.measure_label.setText("—")
 
     def _show_swatch(self, color):
@@ -3072,36 +3156,90 @@ class PropertiesPanel(QWidget):
             setattr(obj, key, value)
         self.scene.notify("layouts")
 
+    def _model_targets(self) -> list:
+        """Every model object the colour and material rows act on."""
+        if self._paper_picks():
+            return []
+        return self.selection.objects()
+
     def _pick_color(self):
         obj, _paper = self._current()
-        if obj is None:
+        targets = self._model_targets()
+        if obj is None and not targets:
             return
         from PySide6.QtGui import QColor
         from PySide6.QtWidgets import QColorDialog
-        current = QColor.fromRgbF(*self._ink_of(obj))
+        current = QColor.fromRgbF(*self._ink_of(obj or targets[0]))
         color = QColorDialog.getColor(current, self, "Object colour")
         if color.isValid():
             self._set_color((color.redF(), color.greenF(), color.blueF()))
 
     def _set_color(self, rgb):
         obj, paper = self._current()
-        if obj is None:
-            return
         if paper:
-            self._paper_edit("object colour", obj, color=tuple(rgb))
-        else:
-            self.history.checkpoint("object colour")
-            self.scene.update(obj.id, color=tuple(rgb))
+            if obj is not None:
+                self._paper_edit("object colour", obj, color=tuple(rgb))
+            return
+        targets = self._model_targets()
+        if not targets:
+            return
+        self.history.checkpoint("object colour")
+        self.scene.update_many([o.id for o in targets], color=tuple(rgb))
 
     def _reset_color(self):
         obj, paper = self._current()
-        if obj is None or obj.color is None:
-            return
         if paper:
-            self._paper_edit("object colour", obj, color=None)
+            if obj is not None and obj.color is not None:
+                self._paper_edit("object colour", obj, color=None)
+            return
+        targets = [o for o in self._model_targets() if o.color is not None]
+        if not targets:
+            return
+        self.history.checkpoint("object colour")
+        self.scene.update_many([o.id for o in targets], color=None)
+
+    # ------------------------------------------------------------- material
+
+    def _show_material(self, objs):
+        """The preset the selection has, blank when they disagree."""
+        from ..commands.edit import _MATERIAL_PRESETS
+        names = set()
+        for o in objs:
+            m = o.material
+            if not m:
+                names.add(None)
+                continue
+            match = next((n for n, p in _MATERIAL_PRESETS.items() if p == m),
+                         "Custom")
+            names.add(match)
+        if len(names) == 1:
+            idx = self.material_combo.findData(names.pop())
+            self.material_combo.setCurrentIndex(idx)
         else:
-            self.history.checkpoint("object colour")
-            self.scene.update(obj.id, color=None)
+            self.material_combo.setCurrentIndex(-1)
+
+    def _change_material(self, _index):
+        if self._updating:
+            return
+        targets = self._model_targets()
+        if not targets:
+            return
+        choice = self.material_combo.currentData()
+        if choice == "Custom":
+            # The numbers, in a dialog over the panel. Handing this to the
+            # `material` command took the selection as its first answer,
+            # which emptied the panel and greyed this very row: a trap.
+            mat = CustomMaterialDialog.ask(self, targets[0].material)
+            if mat is None:
+                self._updating = True
+                self._show_material(targets)      # back to what they have
+                self._updating = False
+                return
+        else:
+            from ..commands.edit import _MATERIAL_PRESETS
+            mat = dict(_MATERIAL_PRESETS[choice]) if choice else None
+        self.history.checkpoint("material")
+        self.scene.update_many([o.id for o in targets], material=mat)
 
     # Volume and area are integrated over the real NURBS geometry, which is
     # the one thing in this panel that can take longer than a frame. Asking
