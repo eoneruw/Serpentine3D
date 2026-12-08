@@ -21,7 +21,7 @@ from serpentine3d.commands.base import resolve
 from serpentine3d.core import geometry as g
 from serpentine3d.core.scene import Scene
 from serpentine3d.core.selection import SelectionManager
-from serpentine3d.ui import display_panel
+from serpentine3d.ui import view_card
 from serpentine3d.ui.viewport import Viewport
 
 
@@ -66,12 +66,12 @@ def test_pbr_is_a_render_and_leaves_the_isocurves_off(vp):
 def test_it_is_called_something_a_person_can_read():
     assert Viewport.mode_label("pbr") == "Rendered (PBR)"
     assert Viewport.mode_label("shaded") == "Shaded"
-    panel = dict(display_panel._MODES)
-    assert panel["pbr"] == Viewport.mode_label("pbr")
+    tiles = dict(view_card.MODE_TILES)
+    assert tiles["pbr"] == Viewport.mode_label("pbr")
 
 
-def test_the_display_panel_lists_it_after_rendered():
-    ids = [m for m, _ in display_panel._MODES]
+def test_the_view_card_lists_it_after_rendered():
+    ids = [m for m, _ in view_card.MODE_TILES]
     assert ids.index("pbr") == ids.index("rendered") + 1
 
 

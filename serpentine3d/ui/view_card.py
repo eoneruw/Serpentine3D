@@ -33,7 +33,8 @@ from .camera import FRAME_ASPECTS, ISO_CORNERS, SENSORS
 #: mode this build's panes don't have is left out.
 MODE_TILES = (("shaded", "Shaded"), ("wireframe", "Wireframe"),
               ("ghosted", "Ghosted"), ("technical", "Technical"),
-              ("rendered", "Rendered"), ("raytraced", "Raytraced"))
+              ("rendered", "Rendered"), ("pbr", "Rendered (PBR)"),
+              ("raytraced", "Raytraced"))
 #: Analysis modes: picked again, each goes back to Shaded, as typed.
 ANALYSIS = (("zebra", "Zebra"), ("curvature", "Curvature"),
             ("draft", "Draft"))
@@ -123,7 +124,7 @@ def _mode_icon(mode: str) -> QIcon:
             p.setBrush(QColor(glint))
             p.drawEllipse(int(cx - 5), int(cy - 6), 4, 4)
 
-    if mode == "raytraced":
+    if mode in ("pbr", "raytraced"):
         p.setPen(Qt.PenStyle.NoPen)
         shadow = QColor(0, 0, 0, 140)
         p.setBrush(shadow)
@@ -131,7 +132,7 @@ def _mode_icon(mode: str) -> QIcon:
     p.setPen(Qt.PenStyle.NoPen)
     if mode == "shaded":
         ball("#c9ccd1", "#5c5f65", "#e8e9ea")
-    elif mode in ("rendered", "raytraced"):
+    elif mode in ("rendered", "pbr", "raytraced"):
         ball("#efe1c6", "#7d6546", "#fbf3e4")
     elif mode == "ghosted":
         ball("#c9ccd1", "#5c5f65", alpha=90)
