@@ -24,7 +24,7 @@ Commands that need a file open a filtered chooser by default. Append
 
 | Command | Does |
 |---|---|
-| `turntable` | Orbit the camera once around the work and write a video clip; |
+| `turntable` | Orbit the camera once around the work and write a video clip; orbits the selection if there is one, at the pane's own elevation. |
 | `turntableui` | Record a portrait turntable of the current shot and application UI. |
 
 ## Curves
@@ -51,7 +51,7 @@ Commands that need a file open a filtered chooser by default. Append
 |---|---|
 | `bend` | Bend |
 | `curvaturegraph` (`combs`) | Toggle curvature combs on selected curves. |
-| `draftanalysis` (`draft`) | Colour faces by draft angle relative to the pull direction (+Z): |
+| `draftanalysis` (`draft`) | Colour faces by draft angle relative to the pull direction (+Z): green = enough draft, blue = vertical-side risk, red = undercut. |
 | `extend` | Extend |
 | `flow` (`flowalongcrv`) | Flow |
 | `matchcrv` (`match`) | Matchcrv |
@@ -69,16 +69,16 @@ Commands that need a file open a filtered chooser by default. Append
 | `area` | Area |
 | `back` | Back |
 | `bottom` | Bottom |
-| `clippingplane` (`clip`) | Place a rectangular clipping plane parallel to the CPlane through |
+| `clippingplane` (`clip`) | Place a rectangular clipping plane parallel to the CPlane through the first corner. |
 | `cplane` | Reposition the construction plane (drawing plane + grid). |
 | `curvature` | Curvature |
 | `curvatureanalysis` (`curvmap`) | Curvatureanalysis |
-| `disableclippinginview` (`dcv`) | Switch clipping planes off in the view you are in (the pane, or the |
+| `disableclippinginview` (`dcv`) | Switch clipping planes off in the view you are in (the pane, or the detail you are inside) and leave them cutting every other view. |
 | `disableclippingplane` (`dcc`) | Pause clipping planes (they stay in the scene, the cut stops). |
 | `distance` (`dist`) | Distance |
-| `enableclippinginview` (`ecv`) | Switch clipping planes back on in the view you are in (the pane, or |
+| `enableclippinginview` (`ecv`) | Switch clipping planes back on in the view you are in (the pane, or the detail you are inside). |
 | `enableclippingplane` (`ecc`) | Re-enable paused clipping planes. |
-| `environment` (`env`, `skybox`) | The environment the PBR mode lights and reflects: Studio, Well-lit |
+| `environment` (`env`, `skybox`) | The environment the PBR mode lights and reflects: Studio, Well-lit studio, Sunny day, Sunset, Overcast, Warehouse, or an equirectangular image of your own. |
 | `floatviewport` (`floatvp`) | Open a floating viewport window (drag it to another monitor). |
 | `front` | Front |
 | `ghosted` (`gh`) | Ghosted |
@@ -87,20 +87,20 @@ Commands that need a file open a filtered chooser by default. Append
 | `gumball` | Gumball |
 | `gumballalignment` | Choose what the gumball's axes follow: the CPlane, the object, the world or the view. |
 | `isocurves` (`showisocurves`) | Show or hide the wires across surfaces in this viewport. |
-| `isometric` (`iso`) | Isometric, from the corner the pane was last given; a word after it |
+| `isometric` (`iso`) | Isometric, from the corner the pane was last given; a word after it picks the corner (`isometric backleft`, `iso fl`) without asking. |
 | `left` | Left |
 | `length` (`len`) | Length |
 | `maxviewport` (`max`, `maximizeviewport`) | Give the pane you are in the whole window; again puts it back. |
 | `namedview` (`nv`) | Namedview |
-| `newviewport` (`newvp`, `splitview`) | Open an extra live viewport in a dockable panel — drag its title |
-| `ortho` | Toggle ortho: picked points lock to CPlane axes from the last |
-| `osnap` | Toggle one object-snap type (or All = the master switch) — |
+| `newviewport` (`newvp`, `splitview`) | Open an extra live viewport in a dockable panel — drag its title bar to rearrange or tear it off to float; a pane's own title menu picks what it shows, so a paper sheet can sit beside the model. |
+| `ortho` | Toggle ortho: picked points lock to CPlane axes from the last point (hold Shift for the momentary opposite). |
+| `osnap` | Toggle one object-snap type (or All = the master switch) — scriptable, e.g. |
 | `pbr` (`pbrrender`, `advancedrender`) | Physically based display: materials lit by an environment, with reflections. |
 | `perspective` (`persp`) | Perspective |
 | `pictureframe` (`picture`) | Choose and place an embedded reference image for tracing. |
 | `pointsoff` (`pf`) | Pointsoff |
 | `pointson` (`po`) | Show control points for selected curves and surfaces (F10). |
-| `printcheck` (`printinfo`) | Check selected objects for 3D-print readiness: watertight, manifold, |
+| `printcheck` (`printinfo`) | Check selected objects for 3D-print readiness: watertight, manifold, degenerate facets, thin walls, overhangs and print size. |
 | `radius` | Radius of curvature of a curve at a picked point. |
 | `raytraced` (`raytrace`) | A live path-traced view of the model, rendered by Cycles. |
 | `redoview` | Go forward again through the views `undoview` stepped back through. |
@@ -110,9 +110,9 @@ Commands that need a file open a filtered chooser by default. Append
 | `selclippingplane` | Select every clipping plane object. |
 | `shaded` (`sh`) | Shaded |
 | `snap` | Snap |
-| `spacemouse` (`3dmouse`) | SpaceMouse status, on/off toggle, and a live axis readout for |
+| `spacemouse` (`3dmouse`) | SpaceMouse status, on/off toggle, and a live axis readout for checking the motion mapping. |
 | `stereo` (`anaglyph`) | Red/cyan anaglyph stereo in this pane, for 3D glasses (#132). |
-| `surfaceedges` (`showedges`) | Show or hide the outlines of faces. Curves and text are unaffected. |
+| `surfaceedges` (`showedges`) | Show or hide the outlines of faces. |
 | `technical` (`tech`) | Hidden-line technical display (parallel projection linework). |
 | `tolerance` | Show or set the document's absolute modelling tolerance. |
 | `top` | Top |
@@ -120,7 +120,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `units` | Set document units; optionally rescale the model to keep real size. |
 | `viewcapturetoclipboard` (`vcc`) | Copy the active viewport image to the clipboard. |
 | `viewcapturetofile` (`vcf`, `viewcapture`) | Save the active viewport as a PNG image. |
-| `viewstats` (`fps`, `framestats`) | Toggle the frame statistics readout (ms, fps, objects, triangles) |
+| `viewstats` (`fps`, `framestats`) | Toggle the frame statistics readout (ms, fps, objects, triangles) in every viewport. |
 | `volume` (`vol`) | Volume |
 | `wireframe` (`wf`) | Wireframe |
 | `zebra` | Zebra |
@@ -150,8 +150,8 @@ Commands that need a file open a filtered chooser by default. Append
 | `exportdxf` | Export the active layout sheet (or the model) to DXF. |
 | `exportpdf` (`pdf`) | Exportpdf |
 | `exportsvg` | Exportsvg |
-| `hatch` | Fill a region with a pattern: on a sheet, as it always was, and in |
-| `hatchpatterns` (`loadpat`, `loadhatchpatterns`) | Hatch patterns from .pat files (#92): Load installs the patterns in |
+| `hatch` | Fill a region with a pattern: on a sheet, as it always was, and in the model as an object of its own (#33). |
+| `hatchpatterns` (`loadpat`, `loadhatchpatterns`) | Hatch patterns from .pat files (#92): Load installs the patterns in one, Delete takes one off again. |
 | `layout` | Layout |
 | `leader` | Leader |
 | `make2d` | Make2d |
@@ -177,7 +177,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `filletcorners` | Round every corner of a polyline at once, straight and arc pieces alike. |
 | `flip` | Turn curves round and surfaces inside out, as Rhino's Flip does. |
 | `hide` | Hide |
-| `hideindetail` | Hide the objects you pick in the detail you are inside, and nowhere |
+| `hideindetail` | Hide the objects you pick in the detail you are inside, and nowhere else: the model and every other detail still show them. |
 | `insertknot` (`insertcontrolpoint`) | Add a control point to a curve or a row of them to a surface. |
 | `join` (`j`) | Join |
 | `layer` | Layer |
@@ -185,17 +185,17 @@ Commands that need a file open a filtered chooser by default. Append
 | `offset` | Offset a planar curve; BothSides offsets both ways, Cap closes open ends. |
 | `plugins` | List loaded plugins and where they came from. |
 | `rebuild` | Rebuild |
-| `recordhistory` (`history`) | Toggle record history: loft/extrude/revolve outputs rebuild when |
+| `recordhistory` (`history`) | Toggle record history: loft/extrude/revolve outputs rebuild when their input curves are edited. |
 | `redo` | Redo |
 | `removecontrolpoint` | Delete the control points you are holding, as Delete does. |
-| `removeknot` | Take a knot out of a curve, or a row out of a surface, and say |
+| `removeknot` | Take a knot out of a curve, or a row out of a surface, and say how far it moved. |
 | `rename` | Rename |
 | `selall` (`sa`) | Selall |
 | `selnone` (`sn`) | Selnone |
-| `show` (`unhide`) | Show every hidden object. What was selected stays selected: hiding |
-| `showindetail` | Show everything the detail you are inside has hidden. What was |
+| `show` (`unhide`) | Show every hidden object. |
+| `showindetail` | Show everything the detail you are inside has hidden. |
 | `showselected` (`unhideselected`) | Show the hidden objects you pick and leave the rest hidden. |
-| `showselectedindetail` | Show the objects you pick of those the detail you are inside has |
+| `showselectedindetail` | Show the objects you pick of those the detail you are inside has hidden, and leave the rest hidden there. |
 | `smooth` | Relax a curve's control points toward their neighbours. |
 | `split` | Split |
 | `trim` (`tr`) | Cut objects with the cutters and take away the part clicked. |
@@ -232,7 +232,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `changelayer` (`tolayer`) | Move objects to a layer by name (created if missing). |
 | `copytolayer` | Copy objects to a layer by name (created if missing). |
 | `count` | Count objects: totals by block, kind and layer (for takeoffs). |
-| `getusertext` | Report the user text on the selected objects, as Rhino's |
+| `getusertext` | Report the user text on the selected objects, as Rhino's GetUserText does: one key's value, or with Enter every key. |
 | `group` | Group |
 | `insert` | Insert |
 | `linetype` (`lt`, `setlinetype`) | Set the dash style of selected objects (Continuous/Dashed/…/ByLayer). |
@@ -240,15 +240,15 @@ Commands that need a file open a filtered chooser by default. Append
 | `lockother` | Lock everything except what you picked, as Rhino's LockOther does. |
 | `matchprops` (`matchproperties`) | Copy an object's layer, colour, material, print width and hatch. |
 | `meshtobrep` | Convert mesh objects into exact BREP shells (slow for big meshes). |
-| `pointcloud` (`pc`) | Point clouds: `info` says what a scan holds; `subsample` keeps an |
+| `pointcloud` (`pc`) | Point clouds: `info` says what a scan holds; `subsample` keeps an even fraction of its points, which is the cheap way to make a scan the laptop can orbit. |
 | `printwidth` (`plotweight`, `printweight`) | Set the pen width selected objects plot with, or ByLayer. |
 | `purge` | Remove empty layers and unused block definitions. |
 | `sectionhatch` (`sectionstyle`) | Set how a section cut through selected objects is filled. |
 | `sendbackward` (`sendbackwards`) | Nudge the selected objects one step towards the back. |
 | `sendtoback` (`sb`) | Draw the selected objects behind overlapping ones. |
-| `setusertext` (`setattributeusertext`) | Set a key of user text on the selected objects, as Rhino's |
+| `setusertext` (`setattributeusertext`) | Set a key of user text on the selected objects, as Rhino's SetUserText does. |
 | `ungroup` | Ungroup |
-| `unlockall` (`unlock`) | Unlock every locked object, and every locked item on every sheet, |
+| `unlockall` (`unlock`) | Unlock every locked object, and every locked item on every sheet, whichever space it is run from. |
 | `what` | Report details of the selected objects. |
 
 ## Selection
@@ -284,7 +284,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `cap` | Cap |
 | `chamferedge` (`che`) | Chamferedge |
 | `contour` | Contour |
-| `filletedge` (`fe`) | Fillet edges. Ctrl+Shift-click edges first to fillet only those; |
+| `filletedge` (`fe`) | Fillet edges. |
 | `intersect` (`int`) | Intersect |
 | `mergeallcoplanarfaces` (`mergeallfaces`) | Fuse coplanar neighbouring faces of each selected polysurface. |
 | `pushpull` (`pp`, `moveface`) | SketchUp-style push/pull on a planar face. |
@@ -326,7 +326,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `revolve` (`rev`) | Revolve |
 | `shell` | Hollow a solid, leaving it open at the face(s) you pick. |
 | `sweep1` (`sweep`) | Sweep1 |
-| `sweep2` | Sweep a profile along two rails. Pick the rails then the profile — |
+| `sweep2` | Sweep a profile along two rails. |
 | `unrollsrf` (`unroll`) | Unrollsrf |
 | `untrim` | Untrim |
 
@@ -342,14 +342,14 @@ Commands that need a file open a filtered chooser by default. Append
 | `distribute` | Space 3+ objects evenly along a CPlane axis or picked direction. |
 | `mirror` (`mi`) | Mirror |
 | `move` (`m`) | Move |
-| `orient` (`o2`) | Remap objects from two reference points to two target points |
-| `orient3pt` (`o3`) | Remap objects from three reference points to three target points |
+| `orient` (`o2`) | Remap objects from two reference points to two target points (rotation + translation, Scale=Yes matches the point spacing). |
+| `orient3pt` (`o3`) | Remap objects from three reference points to three target points (full 3D reorientation). |
 | `projecttocplane` (`flatten`) | Flatten curves/surfaces/points onto the construction plane. |
-| `rotate` (`ro`) | Rotate around the CPlane normal: type an angle, or pick a |
-| `rotate3d` (`ro3`) | Rotate around an arbitrary axis picked as two points: type an |
-| `scale` (`sc`) | Scale about a base point: type a factor, or grab a reference |
-| `scale1d` | Stretch along one direction only: type a factor and it stretches |
-| `scale2d` | Scale in the CPlane only (thickness along the CPlane normal is |
-| `scalenu` | Scale by a different amount along each axis: type the three |
-| `setpt` (`setpoints`) | Force chosen coordinates of every control point to one value — |
+| `rotate` (`ro`) | Rotate around the CPlane normal: type an angle, or pick a reference direction and drag it to its new heading (live preview). |
+| `rotate3d` (`ro3`) | Rotate around an arbitrary axis picked as two points: type an angle, or point at a reference direction and swing it round to where it should end up (live preview). |
+| `scale` (`sc`) | Scale about a base point: type a factor, or grab a reference point and drag it to its new position (live preview). |
+| `scale1d` | Stretch along one direction only: type a factor and it stretches the way the cursor is pointing, or set the axis with a reference point and drag that to where it should end up. |
+| `scale2d` | Scale in the CPlane only (thickness along the CPlane normal is kept). |
+| `scalenu` | Scale by a different amount along each axis: type the three factors, or grab a reference point and drag it to where it should end up (live preview either way). |
+| `setpt` (`setpoints`) | Force chosen coordinates of every control point to one value — the classic way to flatten walls onto a level (Z) or line things up on an axis. |
 
