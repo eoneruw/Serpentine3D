@@ -184,7 +184,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `material` (`mat`) | Give objects a look: a preset such as Gold or Diamond, or your own. |
 | `offset` | Offset a planar curve; BothSides offsets both ways, Cap closes open ends. |
 | `plugins` | List loaded plugins and where they came from. |
-| `rebuild` | Rebuild |
+| `rebuild` | Rebuild curves or surfaces with a chosen number of control points. |
 | `recordhistory` (`history`) | Toggle record history: loft/extrude/revolve outputs rebuild when their input curves are edited. |
 | `redo` | Redo |
 | `removecontrolpoint` | Delete the control points you are holding, as Delete does. |
@@ -239,7 +239,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `lock` | Lock what is picked: still drawn and snapped to, but not pickable. |
 | `lockother` | Lock everything except what you picked, as Rhino's LockOther does. |
 | `matchprops` (`matchproperties`) | Copy an object's layer, colour, material, print width and hatch. |
-| `meshtobrep` | Convert mesh objects into exact BREP shells (slow for big meshes). |
+| `meshtobrep` | Convert mesh objects into exact BREP shells — a face per triangle. |
 | `pointcloud` (`pc`) | Point clouds: `info` says what a scan holds; `subsample` keeps an even fraction of its points, which is the cheap way to make a scan the laptop can orbit. |
 | `printwidth` (`plotweight`, `printweight`) | Set the pen width selected objects plot with, or ByLayer. |
 | `purge` | Remove empty layers and unused block definitions. |
@@ -317,6 +317,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `extrude` (`ext`, `extrudecrv`) | Extrude |
 | `helix` | Helix |
 | `loft` | Loft |
+| `mergesrf` (`mergesurfaces`) | Merge two surfaces that share an edge into one, with one net of points. |
 | `offsetsrf` | Offsetsrf |
 | `patch` (`networksrf`) | Patch |
 | `pipe` | Pipe |
