@@ -78,6 +78,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `distance` (`dist`) | Distance |
 | `enableclippinginview` (`ecv`) | Switch clipping planes back on in the view you are in (the pane, or |
 | `enableclippingplane` (`ecc`) | Re-enable paused clipping planes. |
+| `environment` (`env`, `skybox`) | The environment the PBR mode lights and reflects: Studio, Well-lit |
 | `floatviewport` (`floatvp`) | Open a floating viewport window (drag it to another monitor). |
 | `front` | Front |
 | `ghosted` (`gh`) | Ghosted |
@@ -199,6 +200,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `split` | Split |
 | `trim` (`tr`) | Cut objects with the cutters and take away the part clicked. |
 | `undo` | Undo |
+| `weight` | Pull a curve or surface toward its held control points, by weight. |
 
 ## Files
 
@@ -264,6 +266,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `selhatch` (`selhatches`) | Selhatch |
 | `sellast` | Sellast |
 | `sellayer` | Sellayer |
+| `selmesh` (`selmeshes`) | Selmesh |
 | `selname` | Select objects whose name contains the given text. |
 | `selopencrv` (`selopencurves`) | Select every open curve. |
 | `selpointcloud` (`selpc`, `selpointclouds`) | Selpointcloud |
@@ -303,7 +306,7 @@ Commands that need a file open a filtered chooser by default. Append
 | Command | Does |
 |---|---|
 | `blendcrv` (`blend`) | Blendcrv |
-| `blendsrf` | Blend surface across the gap between two surface edges, tangent to both; asks for the edges if none are picked, then Bulge and Sections (drag the chips) and Continuity (click it) while you look at it; Sections + 2 is the number of control-point rows along the edge. |
+| `blendsrf` | Blend surface across the gap between two surface edges. |
 | `dupborder` | Dupborder |
 | `dupedge` | Duplicate Ctrl+Shift-picked edges as curves. |
 | `dupfaceborder` | Duplicate the border wires of Ctrl+Shift-picked faces as curves. |
@@ -323,7 +326,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `revolve` (`rev`) | Revolve |
 | `shell` | Hollow a solid, leaving it open at the face(s) you pick. |
 | `sweep1` (`sweep`) | Sweep1 |
-| `sweep2` | Sweep2 |
+| `sweep2` | Sweep a profile along two rails. Pick the rails then the profile — |
 | `unrollsrf` (`unroll`) | Unrollsrf |
 | `untrim` | Untrim |
 
