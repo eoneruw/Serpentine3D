@@ -56,9 +56,11 @@ def _setup(w, kind):
     elif kind == "circle":
         a = w.scene.add(g.make_circle((0, 0, 0), 10), name="C")
         w.selection.set([a.id])
-    elif kind == "solid":
+    elif kind in ("solid", "face"):
         a = w.scene.add(g.make_box((0, 0, 0), 20, 20, 20), name="B")
         w.selection.set([a.id])
+        if kind == "face":          # shell opens the face you hold
+            w.selection.set_subobjects([(a.id, "face", 0)])
     elif kind == "surface":
         a = w.scene.add(g.loft([g.make_line((0, 0, 0), (100, 0, 0)),
                                 g.make_line((0, 50, 0), (100, 50, 10))]),
@@ -120,9 +122,9 @@ CASES = [
     ("offset", "circle", "Offset distance", True),
     ("extrude", "circle", "Extrusion distance", True),
     ("pipe", "curve", "Pipe radius", True),
-    ("filletedge", "solid", "Fillet radius", True),
+    ("filletedge", "solid", "Fillet radius for all edges", True),
     ("chamferedge", "solid", "Chamfer distance", True),
-    ("shell", "solid", "Wall thickness", True),
+    ("shell", "face", "Wall thickness", True),
     ("offsetsrf", "surface", "Offset distance", True),
     ("extendsrf", "edge", "Extension length", True),
     ("extend", "curve", "Extension length", True),

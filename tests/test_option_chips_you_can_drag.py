@@ -29,8 +29,8 @@ def _isolated_config(tmp_path, monkeypatch):
 HEARD: list = []
 
 
-if resolve("_scrubtest") is None:
-    @command("_scrubtest")
+if resolve("scrubtest") is None:
+    @command("scrubtest")
     def _cmd(ctx):
         """A prompt with a number chip and a list chip, for the tests."""
         HEARD.clear()
@@ -66,7 +66,7 @@ def win():
 
 def test_a_scrub_takes_numbers_and_tells_the_command(win):
     proc = win.processor
-    proc.run("_scrubtest")
+    proc.run("scrubtest")
     assert [n for n, _ in proc.option_chips()] == ["Bulge", "Side"]
     assert proc.option_chips()[0] == ("Bulge", "1")
     assert proc.set_option("Bulge", "2.5")
@@ -83,7 +83,7 @@ def test_a_scrub_takes_numbers_and_tells_the_command(win):
 
 def test_typing_name_equals_value_still_works(win):
     proc = win.processor
-    proc.run("_scrubtest")
+    proc.run("scrubtest")
     proc.provide_text("Bulge=0.4")
     assert proc.option("Bulge", "1") == "0.4"
     assert HEARD[-1] == ("Bulge", "0.4")
@@ -112,7 +112,7 @@ def test_dragging_the_chip_runs_the_value_and_echoes_once(win):
     proc = win.processor
     said = []
     proc.ctx.add_echo_listener(said.append)
-    proc.run("_scrubtest")
+    proc.run("scrubtest")
     QApplication.processEvents()
     chips = win.command_line._chips
     bulge = next(c for c in chips if isinstance(c, ScrubChip))
@@ -132,7 +132,7 @@ def test_dragging_the_chip_runs_the_value_and_echoes_once(win):
 def test_a_click_that_never_moved_leaves_the_value_alone(win):
     from serpentine3d.ui.command_line import ScrubChip
     proc = win.processor
-    proc.run("_scrubtest")
+    proc.run("scrubtest")
     QApplication.processEvents()
     bulge = next(c for c in win.command_line._chips
                  if isinstance(c, ScrubChip))
@@ -144,7 +144,7 @@ def test_a_click_that_never_moved_leaves_the_value_alone(win):
 def test_the_list_chip_cycles_on_a_click(win):
     from serpentine3d.ui.command_line import ScrubChip
     proc = win.processor
-    proc.run("_scrubtest")
+    proc.run("scrubtest")
     QApplication.processEvents()
     side = next(c for c in win.command_line._chips
                 if not isinstance(c, ScrubChip))
