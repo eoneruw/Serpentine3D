@@ -510,7 +510,7 @@ def cmd_explode(ctx):
             whole.append(o)
             continue
         for p in parts:
-            made.append(ctx.scene.add(p, layer_id=o.layer_id))
+            made.append(ctx.scene.add_from(p, o))
         ctx.scene.remove(o.id)
     # What could not be exploded stays picked beside what could.
     ctx.select_result(made + whole)
@@ -520,11 +520,12 @@ def cmd_explode(ctx):
 
 
 def _add_split_piece(ctx, shape, target):
-    """Keep a picture's display attributes with each cropped region."""
+    """Each piece keeps what the whole had — layer, colour, material,
+    group — and a picture its display attributes too."""
+    obj = ctx.scene.add_from(shape, target)
     if target.kind == "picture":
-        obj = ctx.scene.add_from(shape, target)
-        return ctx.scene.update(obj.id, block_id=target.block_id)
-    return ctx.scene.add(shape, layer_id=target.layer_id)
+        ctx.scene.update(obj.id, block_id=target.block_id)
+    return obj
 
 
 @command("split")

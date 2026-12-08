@@ -76,6 +76,11 @@
 
 ### Fixed
 
+- **A surface made from a painted surface is painted the same.** Offset,
+  blend, extract, explode, split, trim and boolean split carried the
+  layer across but not the colour or material, so a red car-paint
+  panel gave grey offsets and blends. They go through the scene's
+  add_from now, and the paint comes with them.
 - **Ctrl+Shift-click picks edges and faces on a Mac.** Qt hands the Mac's
   Control key over as Meta and turns Ctrl+click into a right click, so
   doing what the docs say sent a right click with Meta+Shift — an Enter,
