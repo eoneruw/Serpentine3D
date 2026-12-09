@@ -319,7 +319,7 @@ sphere patch moves radially; curves too; undo restores.
 
 ---
 
-## 6. `drape`
+## 6. `drape` (done)
 
 Rhino's Drape: lay a light surface over a region of the scan.
 
