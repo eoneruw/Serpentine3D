@@ -266,10 +266,28 @@ def cmd_intersect(ctx):
     ctx.echo(f"Created {len(curves)} intersection curve(s).")
 
 
+_SECTION_OUTPUT = {"Output": ["Curve", "Polyline"]}
+
+
+def _mesh_output(ctx) -> str:
+    """How a mesh's or a cloud's section comes back: a degree-3 curve
+    fitted within the file's tolerance, or the raw polyline."""
+    return ctx.opt("Output", "Curve").lower()
+
+
 @command("contour")
 def cmd_contour(ctx):
+    """Section curves at regular steps along an axis.
+
+    Surfaces and solids are cut exactly; a mesh or a point cloud (a scan)
+    is cut in numpy and each piece comes back as a degree-3 curve fitted
+    within the file's tolerance, or with `Output=Polyline` as the chain
+    of crossing points itself. The scan is left as it was.
+    """
     objs = yield SelectReq("Select objects to contour",
-                           kinds=("surface", "solid"))
+                           kinds=("surface", "solid", "mesh", "pointcloud"),
+                           choices=_SECTION_OUTPUT)
+    output = _mesh_output(ctx)
     axis = yield OptionReq("Contour direction",
                            options=["Z", "X", "Y", "CPlane"], default="Z")
     direction = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1),
@@ -291,6 +309,8 @@ def cmd_contour(ctx):
             return None
         out = []
         for o in objs:
+            if o.kind in ("mesh", "pointcloud"):
+                continue        # a scan's slices are made once, at the end
             try:
                 for _, curves in g.contour(o.shape, direction, step):
                     out.extend(curves)
@@ -312,7 +332,8 @@ def cmd_contour(ctx):
     total = 0
     for o in objs:
         try:
-            levels = g.contour(o.shape, direction, spacing)
+            levels = g.contour(o.shape, direction, spacing,
+                               mesh_output=output)
         except g.GeometryError as exc:
             ctx.echo(f"{o.name}: {exc}")
             continue
@@ -344,7 +365,7 @@ def _section_normal(p1, p2, up):
     return tuple(float(c) for c in normal)
 
 
-def _cut_through(obj, point, normal):
+def _cut_through(obj, point, normal, output="curve"):
     """What the plane takes out of one object.
 
     A solid gives the filled face, because that is what a section drawing
@@ -355,7 +376,7 @@ def _cut_through(obj, point, normal):
     """
     if obj.kind == "solid":
         return g.section_regions(obj.shape, point, normal)
-    return g.section_curves(obj.shape, point, normal)
+    return g.section_curves(obj.shape, point, normal, mesh_output=output)
 
 
 @command("section", aliases=("sec",))
@@ -371,7 +392,9 @@ def cmd_section(ctx):
     """
     from .base import PointReq
     objs = yield SelectReq("Select objects to section",
-                           kinds=("surface", "solid"))
+                           kinds=("surface", "solid", "mesh", "pointcloud"),
+                           choices=_SECTION_OUTPUT)
+    output = _mesh_output(ctx)
     up = tuple(ctx.cplane.normal)
     p1 = yield PointReq("Start of section line")
 
@@ -381,6 +404,8 @@ def cmd_section(ctx):
             return None
         made = []
         for o in objs:
+            if o.kind in ("mesh", "pointcloud"):
+                continue        # a scan is cut once, at the end
             try:
                 made.extend(_cut_through(o, p1, normal))
             except g.GeometryError:
@@ -397,7 +422,7 @@ def cmd_section(ctx):
     made = []
     for o in objs:
         try:
-            made.extend(_cut_through(o, p1, normal))
+            made.extend(_cut_through(o, p1, normal, output))
         except g.GeometryError as exc:
             ctx.echo(f"{o.name}: {exc}")
     if not made:

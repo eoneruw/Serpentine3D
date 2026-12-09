@@ -3538,16 +3538,26 @@ def _plane_extent(shape, point: Point) -> float:
     return far * 1.5 or 1.0
 
 
-def section_curves(shape, point: Point, normal: Point) -> list:
+def section_curves(shape, point: Point, normal: Point,
+                   mesh_output: str = "curve") -> list:
     """The curves where an unbounded plane crosses a shape.
 
     A plane that misses comes back empty rather than raising. A section
     is normally asked of several objects at once, and the ones the plane
     sails past are not an error: only the caller knows whether missing
     everything is worth complaining about.
+
+    A mesh or a point cloud is cut in numpy (core/meshquery.py), and
+    `mesh_output` says whether its pieces come back as fitted curves or
+    as the raw polylines.
     """
     from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
+    from .mesh import MeshShape
     from .occ import gp_Pln
+    from .pointcloud import PointCloudShape
+    if isinstance(shape, (MeshShape, PointCloudShape)):
+        from .meshquery import plane_section
+        return plane_section(shape, point, normal, output=mesh_output)
     sec = BRepAlgoAPI_Section(shape, gp_Pln(_pnt(point), _dir(normal)))
     sec.Build()
     if not sec.IsDone():
@@ -3648,10 +3658,12 @@ def face_loops(face, count: int = 96) -> list:
 
 
 def contour(shape, direction: Point = (0, 0, 1),
-            spacing: float = 10.0) -> list[tuple[float, list]]:
+            spacing: float = 10.0,
+            mesh_output: str = "curve") -> list[tuple[float, list]]:
     """Slice a shape into section curves at regular intervals.
 
-    Returns [(offset_along_direction, [curves]), ...]."""
+    Returns [(offset_along_direction, [curves]), ...]. A mesh or a point
+    cloud is sliced too; `mesh_output` is as for `section_curves`."""
     import numpy as np
     if spacing <= 0:
         raise GeometryError("Spacing must be positive")
@@ -3666,7 +3678,8 @@ def contour(shape, direction: Point = (0, 0, 1),
     level = lo + spacing
     while level < hi - 1e-6:
         try:
-            curves = section_curves(shape, tuple(d * level), tuple(d))
+            curves = section_curves(shape, tuple(d * level), tuple(d),
+                                    mesh_output=mesh_output)
         except GeometryError:
             curves = []      # one sour level must not lose the others
         if curves:

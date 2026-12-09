@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- **Contour and Section cut meshes and point clouds.** A scan's outline at
+  a station comes back as a degree-3 curve fitted within the file's
+  tolerance, closed where the mesh is closed, or as the chain of crossing
+  points with `Output=Polyline`. A point cloud's slab of points is averaged
+  into beads along the section, which takes the scanner's noise out. The
+  scan itself is left as it was, and a two-million-triangle mesh sections
+  in a fraction of a second.
+
 ### Changed
 
 - **The Windows installer is signed**, with a certificate from SignPath
