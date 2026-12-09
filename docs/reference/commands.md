@@ -304,6 +304,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `dupborder` | Dupborder |
 | `dupedge` | Duplicate Ctrl+Shift-picked edges as curves. |
 | `dupfaceborder` | Duplicate the border wires of Ctrl+Shift-picked faces as curves. |
+| `edgecontinuity` (`seam`) | Measure how two surface edges meet: the gap, the angle between the surfaces and the curvature across the seam, and where it is worst. |
 | `edgesrf` (`srfedges`) | Edgesrf |
 | `extendsrf` | Extend a surface past a Ctrl+Shift-picked boundary edge. |
 | `extractisocurve` (`isocurve`) | Extractisocurve |
@@ -311,6 +312,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `extrude` (`ext`, `extrudecrv`) | Extrude |
 | `helix` | Helix |
 | `loft` | Loft |
+| `matchsrf` | Change a surface so its edge meets another surface's edge with position, tangent or curvature continuity. |
 | `offsetsrf` | Offsetsrf |
 | `patch` (`networksrf`) | Patch |
 | `pipe` | Pipe |

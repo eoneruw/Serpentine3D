@@ -553,3 +553,125 @@ def cmd_blendsrf(ctx):
     ctx.echo(f"Created blend {obj.name} between "
              f"{oa.name} and {ob.name}.")
     yield from ()
+
+# --- matchsrf / edgecontinuity ---------------------------------------------
+
+_MATCH_CHOICES = {"Continuity": ["Tangent", "Position", "Curvature"],
+                  "Preserve": ["Position", "None", "Tangent"],
+                  "Refine": ["No", "Yes"]}
+
+
+def _two_edges(ctx, change_prompt, target_prompt, target_kinds):
+    """Two surface edges: the Ctrl+Shift picks held when the command
+    started, in the order they were made, or else a click near an edge
+    of each surface. Yields the prompts and returns
+    [(obj, edge), (obj, edge)] or None when nothing was picked."""
+    from ..core import matchsrf as ms
+    picked = _picked_face_edges(ctx)
+    if len(picked) >= 2:
+        (oa, _, ea, _), (ob, _, eb, _) = picked[:2]
+        return [(oa, ea), (ob, eb)]
+    a = yield SelectReq(change_prompt, kinds=("surface",), max_count=1,
+                        want_point=True, allow_preselected=False,
+                        choices=_MATCH_CHOICES)
+    at = ctx.pick_points.get(a[0].id)
+    if at is None:
+        ctx.echo("Click near the edge to change, or Ctrl+Shift-click the "
+                 "two edges first.")
+        return None
+    _, ea = ms.side_near(a[0].shape, at)
+    b = yield SelectReq(target_prompt, kinds=target_kinds, max_count=1,
+                        want_point=True, allow_preselected=False,
+                        choices=_MATCH_CHOICES)
+    at = ctx.pick_points.get(b[0].id)
+    if b[0].kind == "curve":
+        eb = g.edges_of(b[0].shape)[0]
+    else:
+        if at is None:
+            ctx.echo("Click near the target edge.")
+            return None
+        faces = g.faces_of(b[0].shape)
+        if len(faces) != 1:
+            ctx.echo("The target must be a single surface (explode "
+                     "polysurfaces first).")
+            return None
+        eb, _ = ms._nearest_edge(faces[0], at)
+    return [(a[0], ea), (b[0], eb)]
+
+
+def _seam_words(report, order: int, units: str) -> str:
+    words = [f"position within {report.max_gap:.3g} {units}"]
+    if order >= 1:
+        words.append(f"tangent within {report.max_tangent_deg:.3g}°")
+    if order >= 2:
+        words.append(f"curvature within {report.max_curvature_pct:.3g}%")
+    return ", ".join(words)
+
+
+@command("matchsrf")
+def cmd_matchsrf(ctx):
+    """Change a surface so its edge meets another surface's edge.
+
+    Rhino's MatchSrf. Click near the untrimmed edge of the surface to
+    change, then near the edge to meet (or Ctrl+Shift-click both edges
+    first). Continuity is Position, Tangent or Curvature; Preserve keeps
+    the opposite edge where it is (its position, or its tangent too);
+    Refine adds control points along the edge until the match holds to
+    the file's tolerance. Only the rows of control points nearest the
+    edge move, so nothing else about the surface changes.
+    """
+    from ..core import matchsrf as ms
+    picks = yield from _two_edges(
+        ctx, "Select the untrimmed surface edge to change",
+        "Select the target surface edge", ("surface", "curve"))
+    if picks is None:
+        return
+    (oa, ea), (ob, eb) = picks
+    if oa.id == ob.id:
+        ctx.echo("A surface cannot be matched to itself.")
+        return
+    continuity = ctx.opt("Continuity", "Tangent")
+    preserve = ctx.opt("Preserve", "Position")
+    refine = ctx.opt("Refine", "No") == "Yes"
+    try:
+        face, report, notes = ms.match_surface(
+            oa.shape, ea, ob.shape, eb, continuity=continuity.lower(),
+            preserve=preserve.lower(), refine=refine)
+    except g.GeometryError as exc:
+        ctx.echo(str(exc))
+        return
+    ctx.scene.replace_shape(oa.id, face)
+    order = ms.CONTINUITY[continuity.lower()]
+    if notes and notes[0].startswith("The target is a curve"):
+        order = 0
+    ctx.echo(f"Matched {oa.name} to {ob.name}: "
+             f"{_seam_words(report, order, ctx.scene.units)}.")
+    for note in notes:
+        ctx.echo(note)
+    ctx.select_result([ctx.scene.get(oa.id)])
+
+
+@command("edgecontinuity", aliases=("seam",), mutates=False)
+def cmd_edgecontinuity(ctx):
+    """Measure how two surface edges meet.
+
+    The gap, the angle between the surfaces and the curvature across the
+    seam, at the worst point along it. Click near an edge of each
+    surface, or Ctrl+Shift-click both edges first.
+    """
+    from ..core import matchsrf as ms
+    picks = yield from _two_edges(
+        ctx, "Select the first surface edge",
+        "Select the second surface edge", ("surface",))
+    if picks is None:
+        return
+    (oa, ea), (ob, eb) = picks
+    try:
+        report = ms.edge_continuity(oa.shape, ea, ob.shape, eb)
+    except g.GeometryError as exc:
+        ctx.echo(str(exc))
+        return
+    x, y, z = report.worst
+    ctx.echo(f"{oa.name} meets {ob.name}: "
+             f"{_seam_words(report, 2, ctx.scene.units)} "
+             f"(worst at {x:.4g}, {y:.4g}, {z:.4g}).")

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- **MatchSrf and EdgeContinuity**, as in Rhino: `MatchSrf` changes a
+  surface so its edge meets another surface's edge (or a curve) with
+  position, tangent or curvature continuity, keeping the far edge where it
+  is (`Preserve`) and adding points along the edge until the match holds
+  (`Refine`). Click near the edge to change and near the edge to meet, or
+  Ctrl+Shift-click both first. Only the rows of control points nearest the
+  edge move. `EdgeContinuity` reads a seam back: the gap, the angle between
+  the surfaces and the curvature across it, and where it is worst.
+
 ### Changed
 
 - **The Windows installer is signed**, with a certificate from SignPath
