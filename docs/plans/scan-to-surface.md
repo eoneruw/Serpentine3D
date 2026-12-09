@@ -250,7 +250,7 @@ removes it.
 
 ---
 
-## 4. `curveonmesh` and `silhouette`
+## 4. `curveonmesh` and `silhouette` (done)
 
 ### `curveonmesh` (alias `interpcrvonmesh`)
 
