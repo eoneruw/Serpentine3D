@@ -1189,3 +1189,26 @@ def cmd_radius(ctx):
     else:
         ctx.echo(f"Radius: {ctx.scene.format_length(info['radius'])}"
                  f"  (curvature {k:.6g})")
+
+
+@command("pictureopacity", aliases=("opacity",))
+def cmd_pictureopacity(ctx):
+    """Set how solid picture frames draw: 100 is opaque, lower lets the
+    model show through a sketch you are tracing over. The Properties
+    panel has the same as a spin box."""
+    from ..core.picture import PictureShape
+    from .base import NumberReq
+    objs = yield SelectReq("Select picture frames", kinds=("picture",))
+    pictures = [o for o in objs if isinstance(o.shape, PictureShape)]
+    if not pictures:
+        ctx.echo("No picture frames picked.")
+        return
+    current = pictures[0].shape.opacity * 100
+    percent = yield NumberReq("Opacity (0 clear to 100 solid)",
+                              default=round(current), minimum=0.0)
+    opacity = min(max(float(percent), 0.0), 100.0) / 100.0
+    with ctx.scene.batched():
+        for o in pictures:
+            ctx.scene.replace_shape(o.id, o.shape.with_opacity(opacity))
+    ctx.scene.notify()
+    ctx.echo(f"{len(pictures)} picture(s) at {opacity * 100:.0f}% opacity.")

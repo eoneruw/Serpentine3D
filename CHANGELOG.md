@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- **Picture frames have an opacity.** Properties shows an Opacity row for a
+  picked picture, and `PictureOpacity` (alias `opacity`) sets it from the
+  command line, so the model shows through a sketch you are tracing over.
+  The picture always carried an alpha; nothing let you change it.
+
 ### Changed
 
 - **The Windows installer is signed**, with a certificate from SignPath
