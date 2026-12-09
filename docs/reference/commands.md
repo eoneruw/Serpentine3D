@@ -193,6 +193,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `show` (`unhide`) | Show every hidden object. |
 | `showselected` (`unhideselected`) | Show the hidden objects you pick, with them on show while you choose, as Rhino's ShowSelected does. |
 | `smooth` | Relax a curve's control points toward their neighbours. |
+| `softmove` | Move the held control points and let their neighbours follow, with a falloff; Along=Normal bulges the surface out of itself. |
 | `split` | Split |
 | `trim` (`tr`) | Cut objects with the cutters and take away the part clicked. |
 | `undo` | Undo |
