@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- **SoftMove**, as in Rhino, with MoveUVN's directions: hold control
+  points, run `SoftMove` and drag; every other control point of the same
+  curve or surface follows by a share that falls off with its distance
+  from the nearest held point, to nothing at the falloff radius (dragged
+  out from the held point, or typed), so a dense surface bulges instead
+  of spiking. `Shape` is the falloff curve;
+  `Along=Normal|U|V` moves each point along the surface's own normal or
+  isoparametric direction where it sits.
+
 ### Changed
 
 - **The Windows installer is signed**, with a certificate from SignPath
