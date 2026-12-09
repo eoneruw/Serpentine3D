@@ -197,6 +197,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `showselected` (`unhideselected`) | Show the hidden objects you pick and leave the rest hidden. |
 | `showselectedindetail` | Show the objects you pick of those the detail you are inside has hidden, and leave the rest hidden there. |
 | `smooth` | Relax a curve's control points toward their neighbours. |
+| `softmove` | Move the held control points and let their neighbours follow, with a falloff; Along=Normal bulges the surface out of itself. |
 | `split` | Split |
 | `trim` (`tr`) | Cut objects with the cutters and take away the part clicked. |
 | `undo` | Undo |
