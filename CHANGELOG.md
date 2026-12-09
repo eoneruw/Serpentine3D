@@ -4,6 +4,14 @@
 
 ### Added
 
+- **PointDeviation**, as in Rhino: how far surfaces, curves, solids, meshes
+  or clouds sit from a reference (a scan mesh or point cloud, or a surface
+  or solid). The command line gets the worst deviation and where it is, the
+  mean, and how much lies within `Good` and beyond `Bad`; the samples are
+  left as a point cloud on the Analysis layer, green within Good and red at
+  Bad, so the fit can be seen on the model. Exact to the nearest triangle,
+  and a two-million-triangle scan answers twenty thousand samples in a
+  couple of seconds.
 - **Contour and Section cut meshes and point clouds.** A scan's outline at
   a station comes back as a degree-3 curve fitted within the file's
   tolerance, closed where the mesh is closed, or as the chain of crossing
