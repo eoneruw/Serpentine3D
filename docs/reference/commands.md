@@ -235,6 +235,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `lockother` | Lock everything except what you picked, as Rhino's LockOther does (on a sheet, the rest of that sheet). |
 | `matchprops` (`matchproperties`) | Copy an object's layer, colour, material, print width and hatch. |
 | `meshtobrep` | Convert mesh objects into exact BREP shells (slow for big meshes). |
+| `pointdeviation` (`deviation`) | How far objects sit from a reference scan, surface or solid: worst, mean, within Good and beyond Bad, and the samples left as a cloud coloured by distance. |
 | `pointcloud` (`pc`) | Point clouds: `info` says what a scan holds; `subsample` keeps an |
 | `printwidth` (`plotweight`, `printweight`) | Set the pen width selected objects plot with, or ByLayer. |
 | `purge` | Remove empty layers and unused block definitions. |

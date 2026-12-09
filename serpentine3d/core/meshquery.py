@@ -474,3 +474,274 @@ def plane_section(shape, origin, normal, output: str = "curve",
         except GeometryError:
             continue
     return out
+
+
+# --- how far from a mesh or a cloud -----------------------------------------------
+
+class _Grid:
+    """Items filed in the cells of a uniform grid, and the machinery to
+    gather, for many query points at once, the items in the cells around
+    each: the pairs (query, item) come out as flat arrays, so a distance
+    is computed once per pair and the nearest per query is a reduction.
+    The search widens shell by shell until each query's nearest found
+    is nearer than any cell not yet looked at."""
+
+    def _file(self, lo, hi, cells_lo, cells_hi):
+        self.lo, self.hi = lo, hi
+        self.dims = np.maximum(((hi - lo) / self.cell).astype(int) + 1, 1)
+        spans = cells_hi - cells_lo + 1
+        counts = spans.prod(1)
+        item_ids = np.repeat(np.arange(len(spans)), counts)
+        offsets = np.cumsum(counts) - counts
+        local = np.arange(counts.sum()) - np.repeat(offsets, counts)
+        sx = np.repeat(spans[:, 1] * spans[:, 2], counts)
+        sy = np.repeat(spans[:, 2], counts)
+        cells = np.repeat(cells_lo, counts, axis=0) + np.stack(
+            [local // sx, (local % sx) // sy, local % sy], 1)
+        keys = self._key(cells)
+        order = np.argsort(keys, kind="stable")
+        self.item_of = item_ids[order]
+        keys = keys[order]
+        self.uniq, self.uniq_start = np.unique(keys, return_index=True)
+        self.uniq_end = np.append(self.uniq_start[1:], len(keys))
+        self.per_cell = len(keys) / max(len(self.uniq), 1)
+
+    pair_budget = 4_000_000
+
+    def _radius_for(self, max_distance) -> int | None:
+        if max_distance is None:
+            return None
+        return int(np.ceil(max_distance / self.cell)) + 1
+
+    def _key(self, cells):
+        c = np.asarray(cells)
+        return (c[..., 0] * self.dims[1] + c[..., 1]) * self.dims[2] + c[..., 2]
+
+    _shells: dict = {}  # noqa: RUF012 — a cache shared by every grid
+
+    @classmethod
+    def _shell(cls, radius: int) -> np.ndarray:
+        """The cell offsets at Chebyshev distance exactly `radius`."""
+        if radius not in cls._shells:
+            r = np.arange(-radius, radius + 1)
+            cube = np.stack(np.meshgrid(r, r, r, indexing="ij"), -1).reshape(-1, 3)
+            cls._shells[radius] = cube[np.abs(cube).max(1) == radius]
+        return cls._shells[radius]
+
+    def _pairs(self, query_cells: np.ndarray, radius: int):
+        """(query row, item) for every item filed in a cell at exactly
+        `radius` from each query's cell."""
+        shell = self._shell(radius)
+        cells = query_cells[:, None, :] + shell[None, :, :]
+        inside = ((cells >= 0) & (cells < self.dims)).all(-1)
+        rows, which = np.nonzero(inside)
+        if not len(rows):
+            return rows, rows
+        keys = self._key(cells[rows, which])
+        pos = np.searchsorted(self.uniq, keys)
+        pos = np.minimum(pos, len(self.uniq) - 1)
+        hit = self.uniq[pos] == keys
+        rows, pos = rows[hit], pos[hit]
+        starts, ends = self.uniq_start[pos], self.uniq_end[pos]
+        counts = ends - starts
+        total = int(counts.sum())
+        if not total:
+            return rows[:0], rows[:0]
+        rep_start = np.repeat(starts, counts)
+        within = np.arange(total) - np.repeat(np.cumsum(counts) - counts, counts)
+        return np.repeat(rows, counts), self.item_of[rep_start + within]
+
+    def _search(self, pts: np.ndarray, measure, max_radius: int | None,
+                dist=None, near=None, item=None):
+        """`measure(rows, items)` gives the distance and nearest point of
+        each (query row, item) pair. Returns dist, near, item per query
+        and the rows still unresolved at `max_radius`: their best so far
+        is in the arrays, but a nearer item may sit in a cell not looked
+        at. Earlier answers can be passed in to be improved on."""
+        n = len(pts)
+        dist = np.full(n, np.inf) if dist is None else dist
+        near = np.zeros((n, 3)) if near is None else near
+        item = np.zeros(n, np.int64) if item is None else item
+        where = (pts - self.lo) / self.cell
+        cells = np.floor(where).astype(int)
+        # a cell at Chebyshev distance r + 1 is at least r cells plus the
+        # point's own distance to the walls of its cell away
+        frac = where - cells
+        margin = np.minimum(frac, 1.0 - frac).min(1) * self.cell
+        # a point outside the box is at least its distance to the box away
+        outside = np.maximum(np.maximum(self.lo - pts, pts - self.hi), 0.0)
+        radius = np.floor(np.linalg.norm(outside, axis=1) / self.cell).astype(int)
+        if max_radius is None:
+            # far enough for the farthest query to have swept the grid
+            max_radius = int(radius.max()) + int(self.dims.max()) + 2
+        # every query searches from its first shell: an answer brought in
+        # is a bound to beat, not proof that nothing nearer is filed here
+        open_ = np.arange(n)
+        while len(open_):
+            for r in np.unique(radius[open_]):
+                if r > max_radius:
+                    continue
+                sel_all = open_[radius[open_] == r]
+                # so many pairs at once and no more: a wide shell of
+                # well-filled cells pairs every query with thousands
+                chunk = max(1, int(self.pair_budget // max(
+                    self.per_cell * len(self._shell(int(r))), 1)))
+                for start in range(0, len(sel_all), chunk):
+                    sel = sel_all[start:start + chunk]
+                    rows, items = self._pairs(cells[sel], int(r))
+                    if not len(rows):
+                        continue
+                    # an item whose bounding sphere is farther than the
+                    # query's best so far cannot beat it: most of a wide
+                    # shell goes here, unmeasured
+                    lower = (np.linalg.norm(pts[sel[rows]] - self.centre[items],
+                                            axis=1) - self.reach[items])
+                    keep = lower < dist[sel[rows]]
+                    rows, items = rows[keep], items[keep]
+                    if not len(rows):
+                        continue
+                    d, p = measure(sel[rows], items)
+                    order = np.lexsort((d, rows))
+                    rows_o, d_o = rows[order], d[order]
+                    first = np.concatenate([[True], rows_o[1:] != rows_o[:-1]])
+                    q = sel[rows_o[first]]
+                    better = d_o[first] < dist[q]
+                    dist[q[better]] = d_o[first][better]
+                    near[q[better]] = p[order][first][better]
+                    item[q[better]] = items[order][first][better]
+            reach = radius[open_] * self.cell + margin[open_]
+            done = dist[open_] <= reach
+            radius[open_[~done]] += 1
+            open_ = open_[~done]
+            open_ = open_[radius[open_] <= max_radius] if len(open_) else open_
+            if len(open_) == 0:
+                break
+        unresolved = np.flatnonzero(
+            dist > np.minimum(radius, max_radius) * self.cell + margin)
+        return dist, near, item, unresolved
+
+
+class MeshGrid(_Grid):
+    """A mesh ready to answer "where is the nearest point of you" for
+    many points at once, exactly, by point-to-triangle distance."""
+
+    def __init__(self, vertices, triangles, cell: float | None = None):
+        self.v = np.asarray(vertices, float)
+        self.t = np.asarray(triangles, np.int64)
+        if len(self.t) == 0:
+            raise GeometryError("The mesh has no triangles")
+        self.a, self.b, self.c = (self.v[self.t[:, k]] for k in range(3))
+        lo = np.minimum(np.minimum(self.a, self.b), self.c)
+        hi = np.maximum(np.maximum(self.a, self.b), self.c)
+        glo, ghi = lo.min(0), hi.max(0)
+        if cell is None:
+            # about a triangle's size, so a cell holds a handful
+            extent = float(np.linalg.norm(ghi - glo))
+            cell = max(extent / max(np.cbrt(len(self.t)) * 2.0, 1.0), 1e-9)
+        self.cell = float(cell)
+        self._file(glo, ghi, ((lo - glo) / cell).astype(int),
+                   ((hi - glo) / cell).astype(int))
+        n = np.cross(self.b - self.a, self.c - self.a)
+        self.normals = n / np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
+        self.centre = (self.a + self.b + self.c) / 3.0
+        self.reach = np.maximum.reduce([np.linalg.norm(x - self.centre, axis=1)
+                                        for x in (self.a, self.b, self.c)])
+
+    def nearest(self, points, max_distance: float | None = None):
+        """For each point: the distance to the mesh, the nearest point on
+        it, and the triangle it is on. With `max_distance`, a point
+        farther than that from the mesh is not chased: its distance comes
+        back as inf (the search widens cell by cell, and a point far from
+        everything would pair with most of the mesh on the way)."""
+        pts = np.asarray(points, float).reshape(-1, 3)
+
+        def measure(rows, items):
+            return point_triangle_distance(pts[rows], self.a[items],
+                                           self.b[items], self.c[items])
+        dist, near, tri, left = self._search(
+            pts, measure, max_radius=self._radius_for(max_distance))
+        if len(left):
+            dist[left] = np.inf
+        return dist, near, tri
+
+    def signed(self, points, max_distance: float | None = None):
+        """Distances with a sign: positive on the side the triangle's
+        normal points to."""
+        pts = np.asarray(points, float).reshape(-1, 3)
+        dist, near, tri = self.nearest(pts, max_distance)
+        side = ((pts - near) * self.normals[tri]).sum(1)
+        return np.where(side < 0, -dist, dist), near, tri
+
+
+class CloudGrid(_Grid):
+    """A point cloud ready to answer nearest-point queries."""
+
+    def __init__(self, points, cell: float | None = None):
+        self.p = np.asarray(points, float).reshape(-1, 3)
+        if len(self.p) == 0:
+            raise GeometryError("The cloud has no points")
+        glo, ghi = self.p.min(0), self.p.max(0)
+        if cell is None:
+            extent = float(np.linalg.norm(ghi - glo))
+            cell = max(extent / max(np.cbrt(len(self.p)) * 2.0, 1.0), 1e-9)
+        self.cell = float(cell)
+        c = ((self.p - glo) / cell).astype(int)
+        self._file(glo, ghi, c, c)
+        self.centre = self.p
+        self.reach = np.zeros(len(self.p))
+
+    def nearest(self, points, max_distance: float | None = None):
+        pts = np.asarray(points, float).reshape(-1, 3)
+
+        def measure(rows, items):
+            p = self.p[items]
+            return np.linalg.norm(pts[rows] - p, axis=1), p
+        dist, near, _, left = self._search(
+            pts, measure, max_radius=self._radius_for(max_distance))
+        if len(left):
+            dist[left] = np.inf
+        return dist, near
+
+
+def point_triangle_distance(p, a, b, c):
+    """Distance from each point p[i] to the triangle (a[i], b[i], c[i]),
+    and the closest point on it. Ericson's region test, every pair at
+    once."""
+    ab, ac, bc = b - a, c - a, c - b
+    ap, bp, cp = p - a, p - b, p - c
+    d1 = (ab * ap).sum(1)
+    d2 = (ac * ap).sum(1)
+    d3 = (ab * bp).sum(1)
+    d4 = (ac * bp).sum(1)
+    d5 = (ab * cp).sum(1)
+    d6 = (ac * cp).sum(1)
+    va = d3 * d6 - d5 * d4
+    vb = d5 * d2 - d1 * d6
+    vc = d1 * d4 - d3 * d2
+    denom = va + vb + vc
+    denom = np.where(np.abs(denom) < 1e-300, 1e-300, denom)
+    v = (vb / denom)[:, None]
+    w = (vc / denom)[:, None]
+    closest = a + v * ab + w * ac                      # inside
+    with np.errstate(divide="ignore", invalid="ignore"):
+        t_ab = np.clip(d1 / (d1 - d3), 0, 1)[:, None]
+        t_ac = np.clip(d2 / (d2 - d6), 0, 1)[:, None]
+        t_bc = np.clip((d4 - d3) / ((d4 - d3) + (d5 - d6)), 0, 1)[:, None]
+    e_bc = (va <= 0) & (d4 - d3 >= 0) & (d5 - d6 >= 0)
+    e_ac = (vb <= 0) & (d2 >= 0) & (d6 <= 0)
+    e_ab = (vc <= 0) & (d1 >= 0) & (d3 <= 0)
+    closest = np.where(e_bc[:, None], b + t_bc * bc, closest)
+    closest = np.where(e_ac[:, None], a + t_ac * ac, closest)
+    closest = np.where(e_ab[:, None], a + t_ab * ab, closest)
+    reg_c = (d6 >= 0) & (d5 <= d6)
+    reg_b = (d3 >= 0) & (d4 <= d3)
+    reg_a = (d1 <= 0) & (d2 <= 0)
+    closest = np.where(reg_c[:, None], c, closest)
+    closest = np.where(reg_b[:, None], b, closest)
+    closest = np.where(reg_a[:, None], a, closest)
+    # a triangle with no area (a seam's pole) has no inside: its nearest
+    # point is one of its corners
+    flat = ~np.isfinite(closest).all(1)
+    if flat.any():
+        closest[flat] = a[flat]
+    return np.linalg.norm(p - closest, axis=1), closest

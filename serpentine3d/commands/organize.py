@@ -622,3 +622,97 @@ def cmd_audit(ctx):
     else:
         ctx.echo(f"All {len(ctx.scene.all())} object(s) are valid.")
     yield from ()
+
+
+# --- pointdeviation ------------------------------------------------------------
+
+_DEVIATION_KINDS = ("curve", "surface", "solid", "mesh", "pointcloud", "point")
+
+
+def _deviation_choices(ctx) -> dict:
+    from ..utils.units import convert
+    units = ctx.scene.units
+    good = convert(0.5, "mm", units)
+    bad = convert(2.0, "mm", units)
+    return {"Samples": ["Normal", "Fine", "Coarse"],
+            "Good": [f"{good:g}"], "Bad": [f"{bad:g}"],
+            "Signed": ["Yes", "No"], "Points": ["Yes", "No"]}
+
+
+def _deviation_length(ctx, name: str, fallback: str) -> float:
+    from ..utils.units import parse_length
+    value = parse_length(str(ctx.opt(name, fallback)), ctx.scene.units)
+    return float(value) if value is not None else float(fallback)
+
+
+@command("pointdeviation", aliases=("deviation",), mutates=False)
+def cmd_pointdeviation(ctx):
+    """How far objects sit from a reference, in numbers and colour.
+
+    Rhino's PointDeviation. Pick the objects to test (surfaces, curves,
+    solids, meshes, clouds, points), then the reference (a scan mesh or
+    point cloud, or a surface or solid). Every sample on the test objects
+    is measured to the nearest point of the reference; the command line
+    gets the worst and the average, where the worst is, and how much lies
+    within `Good` and beyond `Bad`. With `Points=Yes` the samples are
+    left as a point cloud on the Analysis layer, green within Good, red
+    at Bad, so the deviation can be seen on the model. Nothing picked is
+    changed.
+    """
+    from ..core import deviation as dv
+    from ..core.pointcloud import PointCloudShape
+    choices = _deviation_choices(ctx)
+    # a number typed at the first prompt is the Good distance, at the
+    # second the Bad one; the chips take either at any time
+    tests = yield SelectReq("Select the objects to test",
+                            kinds=_DEVIATION_KINDS, choices=choices,
+                            number_option="Good")
+    refs = yield SelectReq("Select the reference to measure against",
+                           kinds=_DEVIATION_KINDS, allow_preselected=False,
+                           choices=choices, number_option="Bad")
+    good = _deviation_length(ctx, "Good", choices["Good"][0])
+    bad = _deviation_length(ctx, "Bad", choices["Bad"][0])
+    if bad < good:
+        good, bad = bad, good
+    density = ctx.opt("Samples", "Normal").lower()
+    signed = ctx.opt("Signed", "Yes") == "Yes"
+    leave_points = ctx.opt("Points", "Yes") == "Yes"
+    test_ids = {o.id for o in tests}
+    refs = [o for o in refs if o.id not in test_ids]
+    if not refs:
+        ctx.echo("The reference has to be something other than what is "
+                 "being tested.")
+        return
+    try:
+        reference = dv.Reference([o.shape for o in refs])
+        report = dv.deviation([o.shape for o in tests], reference,
+                              density=density, good=good, bad=bad,
+                              signed=signed)
+    except g.GeometryError as exc:
+        ctx.echo(str(exc))
+        return
+    units = ctx.scene.units
+    fmt = ctx.scene.format_length
+    test_name = tests[0].name if len(tests) == 1 else f"{len(tests)} objects"
+    ref_name = refs[0].name if len(refs) == 1 else f"{len(refs)} objects"
+    x, y, z = report.worst
+    ctx.echo(f"{test_name} vs {ref_name}: max {fmt(report.max)} at "
+             f"({x:.4g}, {y:.4g}, {z:.4g}), mean {fmt(report.mean)}, "
+             f"{report.within_good:.0f}% within {fmt(good)}, "
+             f"{report.beyond_bad:.0f}% beyond {fmt(bad)} "
+             f"({len(report.points)} samples"
+             + (", signed" if report.signed else "") + ").")
+    if not leave_points:
+        return
+    layer = ctx.scene.layers.find_by_name("Analysis")
+    layer_id = layer.id if layer else ctx.scene.layers.create(
+        "Analysis", (0.95, 0.55, 0.20)).id
+    name = f"Deviation of {test_name} vs {ref_name}"
+    with ctx.scene.batched():
+        for old in [o for o in ctx.scene.all() if o.name == name]:
+            ctx.scene.remove(old.id)
+        cloud = PointCloudShape(report.points, rgb=report.colours())
+        obj = ctx.scene.add(cloud, name=name, layer_id=layer_id)
+    ctx.scene.notify()
+    ctx.echo(f"The samples are {obj.name} on layer 'Analysis' "
+             f"({units}: green within {fmt(good)}, red at {fmt(bad)}).")
