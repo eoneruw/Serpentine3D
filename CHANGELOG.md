@@ -4,6 +4,14 @@
 
 ### Added
 
+- **MatchSrf and EdgeContinuity**, as in Rhino: `MatchSrf` changes a
+  surface so its edge meets another surface's edge (or a curve) with
+  position, tangent or curvature continuity, keeping the far edge where it
+  is (`Preserve`) and adding points along the edge until the match holds
+  (`Refine`). Click near the edge to change and near the edge to meet, or
+  Ctrl+Shift-click both first. Only the rows of control points nearest the
+  edge move. `EdgeContinuity` reads a seam back: the gap, the angle between
+  the surfaces and the curvature across it, and where it is worst.
 - **Drape**, as in Rhino: pick a scan (a mesh or a point cloud; a surface
   or solid is meshed first) and drag a rectangle over it in the view. A
   grid of rays is dropped through the rectangle and the hits are fitted
