@@ -4,6 +4,14 @@
 
 ### Added
 
+- **MatchSrf and EdgeContinuity**, as in Rhino: `MatchSrf` changes a
+  surface so its edge meets another surface's edge (or a curve) with
+  position, tangent or curvature continuity, keeping the far edge where it
+  is (`Preserve`) and adding points along the edge until the match holds
+  (`Refine`). Click near the edge to change and near the edge to meet, or
+  Ctrl+Shift-click both first. Only the rows of control points nearest the
+  edge move. `EdgeContinuity` reads a seam back: the gap, the angle between
+  the surfaces and the curvature across it, and where it is worst.
 - **ExtendSrf gives back one surface, and MergeSrf makes one of two.**
   Extending a surface sewed a strip onto it, and the result was two
   faces: Points On said "explode polysurfaces first", and a pulled
