@@ -284,7 +284,11 @@ sphere mesh from +Z is one closed loop of radius 1 ± tol; `View=` chips.
 
 ---
 
-## 5. `softmove`
+## 5. `softmove` (done)
+
+Built as planned; the falloff radius is asked as a number first (sticky
+for the session) rather than as a chip, because a chip can only hold a
+whole number.
 
 Rhino's SoftMove / MoveUVN combined: drag control points with a falloff
 so neighbours follow. Works on surfaces and curves.
