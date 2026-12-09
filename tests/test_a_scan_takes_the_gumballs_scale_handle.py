@@ -23,7 +23,7 @@ def _box_mesh():
 def test_a_mesh_scales_along_an_axis():
     out = g.scale_along_axis(_box_mesh(), (0, 0, 0), (1, 0, 0), 2.0)
     assert isinstance(out, MeshShape)
-    (mn, mx) = out.bbox()
+    mx = out.bbox()[1]
     assert mx[0] == pytest.approx(20.0)
     assert mx[1] == pytest.approx(6.0) and mx[2] == pytest.approx(4.0)
 
