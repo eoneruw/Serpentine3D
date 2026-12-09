@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- **The gumball's scale handles work on a mesh or a point cloud.** Dragging
+  one on a scan raised an error on every mouse move, because the mesh was
+  handed to the kernel's non-uniform transform, which only takes B-reps.
+
 ### Changed
 
 - **The Windows installer is signed**, with a certificate from SignPath
