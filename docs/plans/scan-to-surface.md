@@ -56,7 +56,7 @@ building starts with the surfacing tools and not the AI tools.
 | 4 | `feat/curveonmesh` | `curveonmesh`, `silhouette` | Character lines land on the reference in one call. |
 | 5 | `feat/softmove` | `softmove` | Edit a surface without re-lofting. |
 | 6 | `feat/drape` | `drape` | The lazy path: fit a light surface to a region of the scan. |
-| 7 | `feat/studio-tools` | MCP: `screenshot` modes, `measure` extensions, `compare_to_reference`, `describe_scene` | Expose 1–6 to the model with budgets and numbers. |
+| 7 | `feat/studio-tools` (on top of 1–6 and `feat/ai-screenshot-leaves-the-view-alone`) | MCP: `screenshot` modes, `measure` extensions, `compare_to_reference`, `describe_scene` | Expose 1–6 to the model with budgets and numbers. |
 
 Branches 2 and 3 share mesh query helpers (`core/meshquery.py`); branch 2
 creates the module, 3 and 4 and 6 extend it.
@@ -342,7 +342,7 @@ a region with no hits is refused with a message.
 
 ---
 
-## 7. Studio tools (MCP / in-app assistant)
+## 7. Studio tools (MCP / in-app assistant) (done)
 
 Changes to `serpentine3d/ai/tools.py` and the handlers behind them.
 
