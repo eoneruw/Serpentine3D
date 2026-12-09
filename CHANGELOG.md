@@ -4,19 +4,20 @@
 
 ### Added
 
+- **SoftMove**, as in Rhino, with MoveUVN's directions: hold control
+  points, run `SoftMove` and drag; every other control point of the same
+  curve or surface follows by a share that falls off with its distance
+  from the nearest held point, to nothing at the falloff radius (dragged
+  out from the held point, or typed), so a dense surface bulges instead
+  of spiking. `Shape` is the falloff curve;
+  `Along=Normal|U|V` moves each point along the surface's own normal or
+  isoparametric direction where it sits.
 - **Drape**, as in Rhino: pick a scan (a mesh or a point cloud; a surface
   or solid is meshed first) and drag a rectangle over it in the view. A
   grid of rays is dropped through the rectangle and the hits are fitted
   with a degree-3 surface of `PointsU` × `PointsV` control points, light
   enough to pull on; the command line says how far it strays from the
   scan, and a ray that misses is filled in from its neighbours.
-- **SoftMove**, as in Rhino, with MoveUVN's directions: hold control
-  points, run `SoftMove` and drag; every other control point of the same
-  curve or surface follows by a share that falls off with its distance
-  from the nearest held point, to nothing at the falloff radius, so a
-  dense surface bulges instead of spiking. `Shape` is the falloff curve;
-  `Along=Normal|U|V` moves each point along the surface's own normal or
-  isoparametric direction where it sits.
 - **CurveOnMesh and Silhouette**, as in Rhino's InterpCrvOnSrf and
   Silhouette, for scans: `CurveOnMesh` draws a curve on a mesh or a point
   cloud by clicking on it, each click dropped onto the scan along the line

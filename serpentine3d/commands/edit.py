@@ -1616,6 +1616,13 @@ def _softmove_radius(ctx, held) -> float:
     return reach * 0.1 if reach > 0 else 10.0
 
 
+def _control_point_at(shape, index: int) -> tuple:
+    """Where control point `index` of a curve or surface sits."""
+    if g.shape_kind(shape) == "surface":
+        return tuple(g.surface_control_points(shape)[0][index])
+    return tuple(g.get_control_points(shape)[index])
+
+
 _SOFTMOVE_CHOICES = {"Shape": ["Smooth", "Linear", "Dome"],
                      "Along": ["Free", "Normal", "U", "V"]}
 
@@ -1644,10 +1651,28 @@ def cmd_softmove(ctx):
                  "`pointson`, then click the ones to move.")
         return
     choices = _SOFTMOVE_CHOICES
-    radius = yield NumberReq("Falloff radius", minimum=0.0,
-                             default=_softmove_radius(ctx, held),
-                             choices=choices)
-    radius = max(float(radius), 0.0)
+    # the falloff is a distance in the model: drag it out from the first
+    # held point, or type it; Enter keeps the one used last
+    first_oid, first_indices = next(iter(held.items()))
+    centre = _control_point_at(ctx.scene.get(first_oid).shape,
+                               first_indices[0])
+    remembered = _softmove_radius(ctx, held)
+    xdir = tuple(ctx.cplane.xdir)
+
+    def _ring(p):
+        if not isinstance(p, (tuple, list)):
+            return None
+        r = math.dist(centre, p)
+        return (g.make_circle(centre, r, normal=tuple(ctx.cplane.normal))
+                if r > 1e-9 else None)
+
+    rp = yield PointReq(
+        f"Falloff radius (click, or type a number; Enter for "
+        f"{ctx.scene.format_length(remembered)})",
+        number_from=(centre, xdir), number_any_way=True,
+        rubber_from=centre, allow_empty=True, preview_fn=_ring,
+        choices=choices)
+    radius = remembered if rp is None else max(math.dist(centre, rp), 0.0)
     _SOFTMOVE_RADIUS[ctx.scene.units] = radius
     p1 = yield PointReq("Point to move from", choices=choices)
 
