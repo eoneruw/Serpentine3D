@@ -1673,7 +1673,12 @@ def cmd_softmove(ctx):
         choices=choices)
     radius = remembered if rp is None else max(math.dist(centre, rp), 0.0)
     _SOFTMOVE_RADIUS[ctx.scene.units] = radius
-    p1 = yield PointReq("Point to move from", choices=choices)
+    reach = (g.make_circle(centre, radius, normal=tuple(ctx.cplane.normal))
+             if radius > 1e-9 else None)
+    # the ring stays up while the start point is picked: it says which
+    # points are going to follow
+    p1 = yield PointReq("Point to move from", choices=choices,
+                        preview_fn=lambda p: reach)
 
     def settings():
         return (radius, ctx.opt("Shape", "Smooth").lower(),
