@@ -100,10 +100,25 @@ def serp_scene_info() -> str:
 
 
 @mcp.tool()
-def serp_screenshot(width: int = 1200) -> Image:
-    """Capture the current 3D viewport so you can see the model.
-    Returns a PNG image. Use after making changes to check the result."""
-    result = _bridge.call("screenshot", width=width)
+def serp_screenshot(width: int = 1200, view: str = "",
+                    display_mode: str = "", zoom_extents: bool = False,
+                    isolate: list[str] | None = None) -> Image:
+    """Look at the model: a PNG. With none of the options it is what the
+    user sees. view (top/front/right/left/back/bottom/isometric/
+    perspective), display_mode (shaded/wireframe/ghosted/rendered, or
+    zebra, curvature and draft to judge a surface), zoom_extents and
+    isolate=[names] render through a camera of your own and leave the
+    user's viewport alone."""
+    extra = {}
+    if view:
+        extra["view"] = view
+    if display_mode:
+        extra["display_mode"] = display_mode
+    if zoom_extents:
+        extra["zoom_extents"] = True
+    if isolate:
+        extra["isolate"] = isolate
+    result = _bridge.call("screenshot", width=width, **extra)
     with open(result["path"], "rb") as f:
         data = f.read()
     os.unlink(result["path"])
@@ -241,10 +256,53 @@ def serp_export(path: str, selected_only: bool = False) -> str:
 
 @mcp.tool()
 def serp_measure(what: str, targets: list[str] | None = None,
-                 points: list[list[float]] | None = None) -> str:
+                 points: list[list[float]] | None = None,
+                 reference: list[str] | None = None,
+                 good: float = 0.0, bad: float = 0.0,
+                 samples: str = "", signed: bool = True,
+                 axis: str = "", spacing: float = 0.0) -> str:
     """Measure geometry. what: 'distance' (needs points=[[..],[..]]),
-    'length', 'area', 'volume', 'bbox', 'centroid' (need targets)."""
-    return _call("measure", what=what, targets=targets, points=points)
+    'length', 'area', 'volume', 'bbox', 'centroid' (need targets);
+    'control_points' (how heavy each target is); 'continuity' (two
+    surfaces as targets: gap, angle and curvature mismatch across their
+    seam; points=[near_a, near_b] picks the edges); 'deviation' (targets
+    against reference=[...]: max and where, mean, share within good and
+    beyond bad, in model units; samples=coarse|normal|fine); 'sections'
+    (targets cut along axis=x|y|z every spacing, or once through the
+    middle, as point lists; nothing is added to the scene)."""
+    extra = {}
+    if reference:
+        extra["reference"] = reference
+    if good:
+        extra["good"] = good
+    if bad:
+        extra["bad"] = bad
+    if samples:
+        extra["samples"] = samples
+    if not signed:
+        extra["signed"] = False
+    if axis:
+        extra["axis"] = axis
+    if spacing:
+        extra["spacing"] = spacing
+    return _call("measure", what=what, targets=targets, points=points, **extra)
+
+
+@mcp.tool()
+def serp_describe_scene() -> str:
+    """scene_info plus, per object, how heavy it is (control points and
+    degree, triangles, points) and its role (reference, sketch, line,
+    panel) when set, and a warning on any surface heavier than you should
+    hand over. Use it when surfacing over a scan."""
+    return _call("describe_scene")
+
+
+@mcp.tool()
+def serp_set_role(names: list[str], role: str) -> str:
+    """Tag objects with a role: 'reference' for the scan, 'sketch' for
+    picture frames, 'line' for character lines, 'panel' for surfaces you
+    made. An empty role clears it."""
+    return _call("set_role", names=names, role=role)
 
 
 @mcp.tool()

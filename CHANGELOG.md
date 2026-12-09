@@ -4,6 +4,17 @@
 
 ### Added
 
+- **The assistant's studio.** The in-app assistant and MCP clients can
+  surface over a scan with numbers: `describe_scene` and `set_role` tell
+  the reference (the scan, the sketches) from the assistant's own work and
+  say how heavy every object is; `measure` reads `deviation` against a
+  reference, `continuity` across a seam, `sections` of a scan as point
+  lists and `control_points`; `screenshot` takes `zebra`, `curvature` and
+  `draft` and an `isolate` list, through a camera of its own. A surface
+  the assistant makes that is heavier than 12×12 points or degree 3 comes
+  back with a warning to rebuild it, and the system prompt teaches the
+  loop: look, draw the character lines, skin, match, judge, nudge.
+
 - **SoftMove**, as in Rhino, with MoveUVN's directions: hold control
   points, run `SoftMove` and drag; every other control point of the same
   curve or surface follows by a share that falls off with its distance
