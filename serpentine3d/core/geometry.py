@@ -6020,10 +6020,15 @@ def _gtransform(shape, gtrsf) -> TopoDS_Shape:
     triangulation (from a prior tessellation) silently produces faces
     with NULL surfaces, and any later OCCT call on them segfaults.
     Strip the triangulation first, then reject a degenerate result."""
-    from .text_object import TextShape
-    from .hatch import HatchShape
     from .dimension import DimensionShape
-    if isinstance(shape, (TextShape, HatchShape, DimensionShape)):
+    from .hatch import HatchShape
+    from .mesh import MeshShape
+    from .pointcloud import PointCloudShape
+    from .text_object import TextShape
+    # a mesh or a cloud carries its own matrix transform: the gumball's
+    # scale handle on a scan used to hand it to the kernel and raise
+    if isinstance(shape, (TextShape, HatchShape, DimensionShape, MeshShape,
+                          PointCloudShape)):
         return shape.transformed(_transform_matrix(gtrsf))
     from OCP.BRepTools import BRepTools
     BRepTools.Clean_s(shape)

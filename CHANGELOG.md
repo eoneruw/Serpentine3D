@@ -136,6 +136,9 @@
 
 ### Fixed
 
+- **The gumball's scale handles work on a mesh or a point cloud.** Dragging
+  one on a scan raised an error on every mouse move, because the mesh was
+  handed to the kernel's non-uniform transform, which only takes B-reps.
 - **A surface made from a painted surface is painted the same.** Offset,
   blend, extract, explode, split, trim and boolean split carried the
   layer across but not the colour or material, so a red car-paint
