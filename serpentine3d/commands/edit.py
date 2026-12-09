@@ -1335,3 +1335,108 @@ def cmd_chamfer(ctx):
         added = ctx.scene.add(bevel, layer_id=a[0].layer_id)
         ctx.select_result([added])
         ctx.echo("Chamfer bevel added.")
+
+
+# --- softmove --------------------------------------------------------------
+
+def _held_control_points(ctx) -> dict[str, list[int]]:
+    """{object id: [control point indices]} of the points held."""
+    by_obj: dict[str, list[int]] = {}
+    for oid, kind, i in ctx.selection.subobjects:
+        if kind == "cv" and ctx.scene.get(oid) is not None:
+            by_obj.setdefault(oid, []).append(i)
+    return by_obj
+
+
+_SOFTMOVE_RADIUS: dict = {}     # the falloff last used, per document units
+
+
+def _softmove_radius(ctx, held) -> float:
+    """The falloff radius to offer: the one used last, or a tenth of the
+    held objects' size, which is a bulge rather than a spike."""
+    import math
+    units = ctx.scene.units
+    if units in _SOFTMOVE_RADIUS:
+        return _SOFTMOVE_RADIUS[units]
+    reach = 0.0
+    for oid in held:
+        (mn, mx) = g.bbox(ctx.scene.get(oid).shape)
+        reach = max(reach, math.dist(mn, mx))
+    return reach * 0.1 if reach > 0 else 10.0
+
+
+_SOFTMOVE_CHOICES = {"Shape": ["Smooth", "Linear", "Dome"],
+                     "Along": ["Free", "Normal", "U", "V"]}
+
+
+@command("softmove")
+def cmd_softmove(ctx):
+    """Move the held control points and let their neighbours follow.
+
+    Rhino's SoftMove, with MoveUVN's directions. Turn points on (F10 or
+    `pointson`), click the ones to move, then run SoftMove and drag.
+    Every other control point of the same curve or surface moves by a
+    share of the drag that falls off with its distance from the nearest
+    held point, to nothing at `Falloff`: pull one point of a dense
+    surface and it bulges instead of spiking. `Shape` is the falloff
+    curve; `Along=Normal|U|V` moves each point along the surface's own
+    normal or isoparametric direction where it sits, by the drag's reach
+    in that direction, so the surface bulges out of itself.
+    """
+    import math
+
+    from ..core import softmove as sm
+    from .base import PointReq
+    held = _held_control_points(ctx)
+    if not held:
+        ctx.echo("No control points are held — turn them on with F10 or "
+                 "`pointson`, then click the ones to move.")
+        return
+    choices = _SOFTMOVE_CHOICES
+    radius = yield NumberReq("Falloff radius", minimum=0.0,
+                             default=_softmove_radius(ctx, held),
+                             choices=choices)
+    radius = max(float(radius), 0.0)
+    _SOFTMOVE_RADIUS[ctx.scene.units] = radius
+    p1 = yield PointReq("Point to move from", choices=choices)
+
+    def settings():
+        return (radius, ctx.opt("Shape", "Smooth").lower(),
+                ctx.opt("Along", "Free").lower())
+
+    def moved(p, want_count=False):
+        delta = tuple(b - a for a, b in zip(p1, p))
+        radius, shape, along = settings()
+        out, count = [], 0
+        for oid, indices in held.items():
+            new, followed = sm.soft_move(ctx.scene.get(oid).shape, indices,
+                                         delta, radius, shape, along)
+            out.append((oid, new))
+            count += followed
+        return (out, count) if want_count else out
+
+    def _preview(p):
+        if not isinstance(p, (tuple, list)):
+            return None
+        try:
+            return g.make_compound([s for _, s in moved(p)])
+        except g.GeometryError:
+            return None
+
+    p2 = yield PointReq("Point to move to", rubber_from=p1, choices=choices,
+                        preview_fn=_preview)
+    if math.dist(p1, p2) < 1e-12:
+        ctx.echo("Nothing moved.")
+        return
+    try:
+        results, followed = moved(p2, want_count=True)
+    except g.GeometryError as exc:
+        ctx.echo(str(exc))
+        return
+    with ctx.scene.batched():
+        for oid, new in results:
+            ctx.scene.replace_shape(oid, new)
+    ctx.scene.notify()
+    n_held = sum(len(v) for v in held.values())
+    ctx.echo(f"Moved {n_held} point(s), {followed} followed within "
+             f"{ctx.scene.format_length(radius)}.")
