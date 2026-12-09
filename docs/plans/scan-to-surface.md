@@ -195,7 +195,12 @@ processor with `Axis=Z`, `Spacing=0.25`, `Count=3` makes three curves on
 
 ---
 
-## 3. `pointdeviation`
+## 3. `pointdeviation` (done)
+
+Built as planned, with one change: the samples are left as a point
+cloud coloured by distance on the Analysis layer (as Rhino shows them)
+rather than painting the test surface, so it works in every display
+mode and needs no shader work. `Ignore` is fixed at ten times `Bad`.
 
 Rhino's PointDeviation: how far a surface (or curve, or point set) sits
 from a reference mesh / cloud / surface, as numbers and as colour.
