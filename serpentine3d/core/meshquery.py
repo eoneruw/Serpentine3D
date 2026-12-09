@@ -745,3 +745,120 @@ def point_triangle_distance(p, a, b, c):
     if flat.any():
         closest[flat] = a[flat]
     return np.linalg.norm(p - closest, axis=1), closest
+
+
+# --- rays and outlines ---------------------------------------------------------------
+
+def ray_hits(mesh, origin, direction):
+    """Where a ray leaves the mesh's triangles: the distances along it,
+    nearest first, and the points. Möller–Trumbore over every triangle at
+    once; a scan of a million triangles answers a click in a moment."""
+    v = np.asarray(mesh.vertices, float)
+    t = np.asarray(mesh.triangles, np.int64)
+    o = np.asarray(origin, float)
+    d = np.asarray(direction, float)
+    d = d / max(np.linalg.norm(d), 1e-300)
+    a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
+    e1, e2 = b - a, c - a
+    p = np.cross(d, e2)
+    det = (e1 * p).sum(1)
+    ok = np.abs(det) > 1e-12
+    inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+    s = o - a
+    u = (s * p).sum(1) * inv
+    q = np.cross(s, e1)
+    w = (d * q).sum(1) * inv
+    dist = (e2 * q).sum(1) * inv
+    hit = ok & (u >= -1e-9) & (w >= -1e-9) & (u + w <= 1 + 1e-9) & (dist > 1e-9)
+    dist = np.unique(np.round(dist[hit], 9))     # a fan's shared apex once
+    return dist, o + d * dist[:, None]
+
+
+def nearest_to_ray(points, origin, direction, radius: float):
+    """The point of a cloud nearest a ray, among those within `radius` of
+    it: the index and the point, or (None, None) when none is."""
+    pts = np.asarray(points, float)
+    o = np.asarray(origin, float)
+    d = np.asarray(direction, float)
+    d = d / max(np.linalg.norm(d), 1e-300)
+    rel = pts - o
+    along = rel @ d
+    off = np.linalg.norm(rel - along[:, None] * d[None], axis=1)
+    ok = (off <= radius) & (along > 0)
+    if not ok.any():
+        return None, None
+    # the nearest to the eye among those under the cursor
+    score = np.where(ok, along, np.inf)
+    i = int(score.argmin())
+    return i, pts[i]
+
+
+def mesh_silhouette(mesh, direction) -> list[tuple[np.ndarray, bool]]:
+    """The mesh's outline seen along `direction` (parallel view): the
+    edges between a facing and a facing-away triangle, and the edges on
+    the mesh's boundary, chained into polylines [(points, closed)]."""
+    v = np.asarray(mesh.vertices, float)
+    t = np.asarray(mesh.triangles, np.int64)
+    if len(t) == 0:
+        return []
+    d = np.asarray(direction, float)
+    d = d / max(np.linalg.norm(d), 1e-300)
+    n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    area = np.linalg.norm(n, axis=1)
+    real = area > area.max() * 1e-9          # a pole's fan has no face
+    facing = (n @ d) < 0
+    # every edge as (lo, hi) with its triangle
+    pairs = np.array([[0, 1], [1, 2], [2, 0]])
+    e = t[:, pairs].reshape(-1, 2)
+    e = np.sort(e, axis=1)
+    tri_of = np.repeat(np.arange(len(t)), 3)
+    keys = e[:, 0] * len(v) + e[:, 1]
+    order = np.argsort(keys, kind="stable")
+    keys, tri_of = keys[order], tri_of[order]
+    uniq, start, count = np.unique(keys, return_index=True, return_counts=True)
+    boundary = uniq[count == 1]
+    two = count == 2
+    first = tri_of[start[two]]
+    second = tri_of[start[two] + 1]
+    crease = uniq[two][(facing[first] != facing[second])
+                       & real[first] & real[second]]
+    chosen = np.concatenate([boundary, crease])
+    if not len(chosen):
+        return []
+    segs = np.stack([chosen // len(v), chosen % len(v)], 1)
+    scale = float(np.linalg.norm(v.max(0) - v.min(0)))
+    # a fan of zero-area triangles at a pole gives a loop of no length
+    return [(pts, closed) for pts, closed in _chain_by_index(v, segs)
+            if np.linalg.norm(np.diff(pts, axis=0), axis=1).sum() > scale * 1e-9]
+
+
+def brep_silhouette(shape, direction) -> list:
+    """A surface's or solid's outline seen along `direction`, as 3-D
+    curves on the surface (OCCT's hidden-line outline)."""
+    from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
+    from OCP.HLRAlgo import HLRAlgo_Projector
+    from OCP.HLRBRep import HLRBRep_Algo, HLRBRep_HLRToShape
+
+    from . import occ
+    from .geometry import bbox, edges_of
+    d = np.asarray(direction, float)
+    d = d / max(np.linalg.norm(d), 1e-300)
+    helper = np.array([1.0, 0, 0]) if abs(d[0]) < 0.9 else np.array([0, 1.0, 0])
+    x = np.cross(d, helper)
+    x /= np.linalg.norm(x)
+    (mn, mx) = bbox(shape)
+    centre = (np.asarray(mn) + np.asarray(mx)) / 2
+    # the projector looks towards the scene: its direction is the view's
+    # reverse, from the scene to the viewer
+    ax2 = gp_Ax2(gp_Pnt(*centre), gp_Dir(*(-d)), gp_Dir(*x))
+    algo = HLRBRep_Algo()
+    algo.Add(shape)
+    algo.Projector(HLRAlgo_Projector(ax2))
+    algo.Update()
+    algo.Hide()
+    conv = HLRBRep_HLRToShape(algo)
+    out = conv.OutLineVCompound3d()
+    if out is None or out.IsNull():
+        return []
+    occ.ensure_curves3d(out)
+    return edges_of(out)

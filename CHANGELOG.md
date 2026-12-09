@@ -4,6 +4,13 @@
 
 ### Added
 
+- **CurveOnMesh and Silhouette**, as in Rhino's InterpCrvOnSrf and
+  Silhouette, for scans: `CurveOnMesh` draws a curve on a mesh or a point
+  cloud by clicking on it, each click dropped onto the scan along the line
+  of sight and the curve pulled onto the mesh between them (`Hug`), so a
+  character line sketched by eye lands on the car. `Silhouette` gives the
+  outline of meshes, surfaces and solids from the view you are in or a
+  standard one (`View=Top|Front|...`), as curves.
 - **PointDeviation**, as in Rhino: how far surfaces, curves, solids, meshes
   or clouds sit from a reference (a scan mesh or point cloud, or a surface
   or solid). The command line gets the worst deviation and where it is, the

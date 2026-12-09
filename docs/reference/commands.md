@@ -302,6 +302,7 @@ Commands that need a file open a filtered chooser by default. Append
 |---|---|
 | `blendcrv` (`blend`) | Blendcrv |
 | `blendsrf` | G1 blend surface between two Ctrl+Shift-picked surface edges. |
+| `curveonmesh` (`interpcrvonmesh`, `crvonmesh`) | Draw a curve on a mesh or a point cloud by clicking on it; the curve hugs the scan. |
 | `dupborder` | Dupborder |
 | `dupedge` | Duplicate Ctrl+Shift-picked edges as curves. |
 | `dupfaceborder` | Duplicate the border wires of Ctrl+Shift-picked faces as curves. |
@@ -320,6 +321,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `pull` | Pull |
 | `revolve` (`rev`) | Revolve |
 | `shell` | Hollow a solid out, keeping its outside. Click the solid on the face to open, or Ctrl+Shift-click faces first to open several; a solid named rather than clicked is shelled closed, hollow inside. |
+| `silhouette` (`sil`) | The outline of surfaces, solids or meshes from the view you are in, or a standard view, as curves. |
 | `sweep1` (`sweep`) | Sweep1 |
 | `sweep2` | Sweep2 |
 | `unrollsrf` (`unroll`) | Unrollsrf |
