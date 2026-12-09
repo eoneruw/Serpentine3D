@@ -886,6 +886,7 @@ def _view_ray(ctx, point):
 def _drop_on(ctx, obj, point):
     """The point under the pick on the mesh or cloud, or None."""
     import numpy as np
+
     from ..core import meshquery as mq
     origin, direction = _view_ray(ctx, point)
     if obj.kind == "mesh":
@@ -926,7 +927,6 @@ def cmd_curveonmesh(ctx):
     the scan rather than cutting through it. Enter finishes, `Close`
     closes the curve. A click that misses the scan is ignored.
     """
-    import numpy as np
     from ..core import meshquery as mq
     from .curves import _back_at_the_start, _curve_ghost
     picked = yield SelectReq("Select the mesh or point cloud to draw on",
@@ -980,6 +980,7 @@ def cmd_silhouette(ctx):
     hidden-line engine and lies exactly on it.
     """
     import numpy as np
+
     from ..core import meshquery as mq
     objs = yield SelectReq("Select objects for the silhouette",
                            kinds=("surface", "solid", "mesh"),
