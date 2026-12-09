@@ -4,6 +4,10 @@
 
 ### Added
 
+- **Picture frames have an opacity.** Properties shows an Opacity row for a
+  picked picture, and `PictureOpacity` (alias `opacity`) sets it from the
+  command line, so the model shows through a sketch you are tracing over.
+  The picture always carried an alpha; nothing let you change it.
 - **The assistant's studio.** The in-app assistant and MCP clients can
   surface over a scan with numbers: `describe_scene` and `set_role` tell
   the reference (the scan, the sketches) from the assistant's own work and

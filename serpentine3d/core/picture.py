@@ -26,6 +26,17 @@ class PictureShape(MeshShape):
         self.uv = np.linalg.lstsq(np.column_stack((u, v)),
                                  (self.vertices - o).T, rcond=None)[0].T
 
+    @property
+    def opacity(self) -> float:
+        """How solid the picture draws: 1 opaque, down to 0 clear."""
+        return float(self.plane.get("alpha", 1.0))
+
+    def with_opacity(self, opacity: float) -> "PictureShape":
+        """The same picture drawn with another opacity."""
+        plane = dict(self.plane)
+        plane["alpha"] = min(max(float(opacity), 0.0), 1.0)
+        return PictureShape(plane)
+
     def face(self):
         """The exact visible region, including curved cuts and inner holes."""
         if self._face is None:

@@ -97,6 +97,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `osnap` | Toggle one object-snap type (or All = the master switch) — scriptable, e.g. |
 | `pbr` (`pbrrender`, `advancedrender`) | Physically based display: materials lit by an environment, with reflections. |
 | `perspective` (`persp`) | Perspective |
+| `pictureopacity` (`opacity`) | Set how solid picture frames draw, 0 clear to 100 opaque; the Properties panel has the same. |
 | `pictureframe` (`picture`) | Choose and place an embedded reference image for tracing. |
 | `pointsoff` (`pf`) | Pointsoff |
 | `pointson` (`po`) | Show control points for selected curves and surfaces (F10). |

@@ -37,6 +37,7 @@ from ..core.layout import (DETAIL_VIEWS, PAPER_SIZES, SECTION_FILLS,
                            hatch_patterns_of, parse_scale, pattern_label,
                            scale_presets, section_fills_of, sheet_label)
 from ..core.dimension import DimensionShape
+from ..core.picture import PictureShape
 from ..core.linetype import LINETYPES
 from ..core.text import TextShape
 from ..utils.units import (TO_MM, format_paper_length, format_paper_size,
@@ -1219,6 +1220,15 @@ class PropertiesPanel(QWidget):
         self.clip_views = _ClipViews(self._set_clip_view, self._pause_clip)
         form.addRow("Cuts", self.clip_views)
         form.addRow("Info", self.measure_label)
+        self.picture_opacity = QSpinBox()
+        self.picture_opacity.setObjectName("picture_opacity")
+        self.picture_opacity.setRange(0, 100)
+        self.picture_opacity.setSuffix(" %")
+        self.picture_opacity.setToolTip(
+            "How solid the picture draws: 100 is opaque, lower lets the "
+            "model show through a sketch you are tracing over")
+        self.picture_opacity.valueChanged.connect(self._change_picture_opacity)
+        form.addRow("Opacity", self.picture_opacity)
         self.text_content = QPlainTextEdit()
         self.text_content.setObjectName("text_content")
         self.text_content.setPlaceholderText("Type text…")
@@ -1585,6 +1595,7 @@ class PropertiesPanel(QWidget):
             if self.text_content.toPlainText() != text:
                 self.text_content.setPlainText(text)
         self._show_text_typography(editable)
+        self._show_picture_opacity()
         tools_visible = (self._model_text_command_active
                          or model_text is not None)
         if (selection_changed and model_text is not None
@@ -2470,6 +2481,36 @@ class PropertiesPanel(QWidget):
         self.text_background.setChecked(source.background)
         self.text_margin.setValue(source.margin)
         self.text_margin.setEnabled(source.background)
+
+    def _show_picture_opacity(self):
+        """The opacity row, for the one picture picked (on paper or in
+        the model)."""
+        obj, _paper = self._current()
+        shape = getattr(obj, "shape", None)
+        picture = isinstance(shape, PictureShape)
+        self.form.setRowVisible(self.picture_opacity, picture)
+        self.picture_opacity.setEnabled(picture)
+        if picture:
+            blocker = QSignalBlocker(self.picture_opacity)
+            self.picture_opacity.setValue(round(shape.opacity * 100))
+            del blocker
+
+    def _change_picture_opacity(self, value: int):
+        if self._updating:
+            return
+        obj, paper = self._current()
+        shape = getattr(obj, "shape", None)
+        if not isinstance(shape, PictureShape):
+            return
+        opacity = int(value) / 100.0
+        if abs(opacity - shape.opacity) < 1e-6:
+            return
+        if paper:
+            self._paper_edit("picture opacity", obj,
+                             shape=shape.with_opacity(opacity))
+            return
+        self.history.checkpoint("picture opacity")
+        self.scene.replace_shape(obj.id, shape.with_opacity(opacity))
 
     def _text_height_units(self, editable) -> tuple[str, float]:
         """The units the cap height box reads, and the millimetres in one
