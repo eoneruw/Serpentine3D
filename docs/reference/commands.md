@@ -308,6 +308,7 @@ Commands that need a file open a filtered chooser by default. Append
 | Command | Does |
 |---|---|
 | `blendcrv` (`blend`) | Blendcrv |
+| `drape` | Lay a light surface over a region of a scan: a rectangle of rays dropped onto it, fitted with the control points asked for. |
 | `curveonmesh` (`interpcrvonmesh`, `crvonmesh`) | Draw a curve on a mesh or a point cloud by clicking on it; the curve hugs the scan. |
 | `blendsrf` | Blend surface across the gap between two surface edges. |
 | `dupborder` | Dupborder |

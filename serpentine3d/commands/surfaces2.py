@@ -1005,3 +1005,127 @@ def cmd_silhouette(ctx):
     ctx.select_result(objs_made)
     ctx.echo(f"Created {len(made)} silhouette curve(s) from the "
              f"{view.lower() if view != 'Current' else 'current'} view.")
+
+
+# --- drape ------------------------------------------------------------------
+
+_DRAPE_CHOICES = {"Direction": ["View", "CPlane", "Z"],
+                  "PointsU": ["12"], "PointsV": ["12"],
+                  "Spacing": ["Auto", "Tight"]}
+
+
+def _drape_frame(ctx):
+    """The drop direction and the two axes across it that the rectangle
+    is measured along, from the chips."""
+    import numpy as np
+    which = ctx.opt("Direction", "View")
+    if which == "Z":
+        return (np.array([0.0, 0.0, -1.0]), np.array([1.0, 0.0, 0.0]),
+                np.array([0.0, 1.0, 0.0]))
+    camera = getattr(ctx.viewport, "camera", None)
+    if which == "View" and camera is not None:
+        right, up = camera.right_up()
+        return _view_direction(ctx), np.asarray(right, float), np.asarray(up, float)
+    cp = ctx.cplane
+    return (-np.asarray(cp.normal, float), np.asarray(cp.xdir, float),
+            np.asarray(cp.ydir, float))
+
+
+def _drape_reference(obj):
+    """The scan as something rays can land on: a mesh or a cloud, with a
+    surface or solid meshed finely first."""
+    if obj.kind in ("mesh", "pointcloud"):
+        return obj.shape
+    import math
+
+    from ..core.mesh import MeshShape
+    from ..core.tessellate import tessellate
+    (mn, mx) = g.bbox(obj.shape)
+    dm = tessellate(obj.shape, deflection=max(1e-3, math.dist(mn, mx) * 1e-4))
+    return MeshShape(dm.vertices.astype(float), dm.triangles)
+
+
+def _drape_origins(corner_a, corner_b, direction, x, y, su: int, sv: int):
+    """A su × sv grid of ray starts across the rectangle the two corners
+    span in the (x, y) frame, standing well back along the direction."""
+    import numpy as np
+    a = np.asarray(corner_a, float)
+    b = np.asarray(corner_b, float)
+    ua, va = float(a @ x), float(a @ y)
+    ub, vb = float(b @ x), float(b @ y)
+    base = a - (a @ x) * x - (a @ y) * y            # the frame's origin part
+    us = np.linspace(ua, ub, su)
+    vs = np.linspace(va, vb, sv)
+    U, V = np.meshgrid(us, vs, indexing="ij")
+    pts = base[None] + U.reshape(-1, 1) * x[None] + V.reshape(-1, 1) * y[None]
+    reach = max(abs(ub - ua), abs(vb - va), 1.0) * 1000.0
+    return pts - direction[None] * reach
+
+
+@command("drape")
+def cmd_drape(ctx):
+    """Lay a light surface over a region of a scan.
+
+    Rhino's Drape. Pick the scan (a mesh or a point cloud; a surface or
+    solid is meshed first), then drag a rectangle across it in the view.
+    A grid of rays is dropped through the rectangle along the view
+    (`Direction=View|CPlane|Z`), and the hits are fitted with a degree-3
+    surface of `PointsU` × `PointsV` control points: light enough to pull
+    on, and the command line says how far it strays from the scan.
+    `Spacing=Tight` drops four times as many rays before the fit. A ray
+    that misses is filled in from its neighbours.
+    """
+    import numpy as np
+
+    from ..core import drape as dr
+    from .base import frame_sides
+    picked = yield SelectReq("Select the mesh or point cloud to drape over",
+                             kinds=("mesh", "pointcloud", "surface", "solid"),
+                             max_count=1, choices=_DRAPE_CHOICES)
+    obj = picked[0]
+    reference = _drape_reference(obj)
+    c1 = yield PointReq("First corner of the drape", choices=_DRAPE_CHOICES)
+
+    def counts():
+        nu = max(int(ctx.opt("PointsU", "12")), 4)
+        nv = max(int(ctx.opt("PointsV", "12")), 4)
+        return nu, nv
+
+    def build(c2, fine: bool):
+        direction, x, y = _drape_frame(ctx)
+        nu, nv = counts()
+        per = (8 if ctx.opt("Spacing", "Auto") == "Tight" else 4) if fine else 2
+        su, sv = nu * per, nv * per
+        origins = _drape_origins(c1, c2, direction, x, y, su, sv)
+        (mn, mx) = g.bbox(obj.shape)
+        radius = max(abs(float((np.asarray(c2) - c1) @ x)) / su,
+                     abs(float((np.asarray(c2) - c1) @ y)) / sv,
+                     np.linalg.norm(np.subtract(mx, mn)) * 1e-4)
+        hits = dr.drape_rays(reference, origins, direction, radius)
+        missed = int((~np.isfinite(hits).all(1)).sum())
+        face, err = dr.fit_grid(hits.reshape(su, sv, 3), nu, nv)
+        return face, err, missed, su * sv
+
+    def _preview(p):
+        if not isinstance(p, (tuple, list)):
+            return None
+        try:
+            return build(p, fine=False)[0]
+        except g.GeometryError:
+            return None
+
+    c2 = yield PointReq("Opposite corner of the drape", rubber_from=c1,
+                        rubber_sides=frame_sides(c1, ctx.cplane),
+                        choices=_DRAPE_CHOICES, preview_fn=_preview)
+    try:
+        face, err, missed, rays = build(c2, fine=True)
+    except g.GeometryError as exc:
+        ctx.echo(str(exc))
+        return
+    nu, nv = counts()
+    made = ctx.add(face, name="Drape")
+    ctx.select_result([made])
+    words = (f" ({missed} of {rays} rays missed and were filled in from "
+             "their neighbours)" if missed else "")
+    ctx.echo(f"Draped {made.name}, {nu}×{nv} points, over {obj.name} within "
+             f"{ctx.scene.format_length(err)}{words}.")
