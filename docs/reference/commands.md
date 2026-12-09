@@ -303,6 +303,7 @@ Commands that need a file open a filtered chooser by default. Append
 | `blendcrv` (`blend`) | Blendcrv |
 | `blendsrf` | G1 blend surface between two Ctrl+Shift-picked surface edges. |
 | `curveonmesh` (`interpcrvonmesh`, `crvonmesh`) | Draw a curve on a mesh or a point cloud by clicking on it; the curve hugs the scan. |
+| `drape` | Lay a light surface over a region of a scan: a rectangle of rays dropped onto it, fitted with the control points asked for. |
 | `dupborder` | Dupborder |
 | `dupedge` | Duplicate Ctrl+Shift-picked edges as curves. |
 | `dupfaceborder` | Duplicate the border wires of Ctrl+Shift-picked faces as curves. |
