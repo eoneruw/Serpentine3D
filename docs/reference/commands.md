@@ -283,12 +283,12 @@ Commands that need a file open a filtered chooser by default. Append
 | `booleansplit` (`bsplit`) | Split solids with cutters, keeping every piece. |
 | `cap` | Cap |
 | `chamferedge` (`che`) | Chamferedge |
-| `contour` | Contour |
+| `contour` | Section curves at regular steps along an axis, from surfaces, solids, meshes and point clouds. |
 | `filletedge` (`fe`) | Fillet edges. |
 | `intersect` (`int`) | Intersect |
 | `mergeallcoplanarfaces` (`mergeallfaces`) | Fuse coplanar neighbouring faces of each selected polysurface. |
 | `pushpull` (`pp`, `moveface`) | SketchUp-style push/pull on a planar face. |
-| `section` (`sec`) | Cut the selection with a plane drawn as a line across it. |
+| `section` (`sec`) | Cut the selection with a plane drawn as a line across it; a mesh or a point cloud gives fitted curves. |
 
 ## Solids
 
