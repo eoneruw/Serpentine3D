@@ -1667,8 +1667,7 @@ def cmd_softmove(ctx):
                 if r > 1e-9 else None)
 
     rp = yield PointReq(
-        f"Falloff radius (click, or type a number; Enter for "
-        f"{ctx.scene.format_length(remembered)})",
+        "Falloff radius (click, or type a number; Enter keeps the last)",
         number_from=(centre, xdir), number_any_way=True,
         rubber_from=centre, allow_empty=True, preview_fn=_ring,
         choices=choices)

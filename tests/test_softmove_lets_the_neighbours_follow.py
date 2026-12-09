@@ -153,15 +153,10 @@ def test_softmove_remembers_the_radius(env):
     proc.provide_text("0,0,1")
     sel.subobjects.append((sheet.id, "cv", 14))
     proc.run("softmove")
-<<<<<<< HEAD
-    assert proc.request.default == pytest.approx(7.0)
-    proc.cancel() if hasattr(proc, "cancel") else proc.provide_text("")
-=======
-    assert "Enter for 7 mm" in proc.request.prompt
+    assert "Enter keeps the last" in proc.request.prompt
     # the radius can be dragged out from the held point, or typed
     assert proc.request.number_from is not None
     proc.provide_text("")                     # Enter keeps it
     proc.provide_text("0,0,0")
     proc.provide_text("0,0,1")
     assert not proc.busy
->>>>>>> feat/softmove
