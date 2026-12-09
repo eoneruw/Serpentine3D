@@ -5685,7 +5685,8 @@ class Viewport(QOpenGLWidget):
         return img.save(path)
 
     def render_model_image(self, camera, px_w: int, px_h: int,
-                           display_mode: str | None = None):
+                           display_mode: str | None = None,
+                           hidden_objects=()):
         """Render the model through `camera` at any size, offscreen.
 
         The turntable and the replay renderer draw here: same shaders,
@@ -5721,7 +5722,8 @@ class Viewport(QOpenGLWidget):
             proj = camera.proj_matrix(px_w, px_h)
             view = camera.view_matrix()
             mvp64 = proj @ view
-            self._draw_objects(mvp64, view, mode_override=display_mode)
+            self._draw_objects(mvp64, view, mode_override=display_mode,
+                               hidden_objects=tuple(hidden_objects))
             img = fbo.toImage()
             fbo.release()
             ratio = self.devicePixelRatioF()

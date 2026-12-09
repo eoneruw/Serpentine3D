@@ -202,11 +202,13 @@ class SerpApi:
                    full_window: bool = False,
                    view: str | None = None,
                    display_mode: str | None = None,
-                   zoom_extents: bool = False) -> dict:
-        """A picture of the model. With none of `view`, `display_mode` or
-        `zoom_extents` it is what the user's viewport shows; with any of
-        them it is rendered through a camera of its own, offscreen, and
-        the user's viewport is not touched."""
+                   zoom_extents: bool = False,
+                   isolate: list[str] | None = None) -> dict:
+        """A picture of the model. With none of `view`, `display_mode`,
+        `zoom_extents` or `isolate` (the names of the only objects to
+        show) it is what the user's viewport shows; with any of them it
+        is rendered through a camera of its own, offscreen, and the
+        user's viewport is not touched."""
         self._land_view_flights()
         if not path:
             fd, path = tempfile.mkstemp(suffix=".png", prefix="serp_")
@@ -215,9 +217,9 @@ class SerpApi:
             from PySide6.QtWidgets import QApplication
             target = QApplication.activeModalWidget() or self.window
             img = target.grab().toImage()
-        elif view or display_mode or zoom_extents:
+        elif view or display_mode or zoom_extents or isolate:
             img = self._render_aside(view, display_mode, zoom_extents,
-                                     width, height)
+                                     width, height, isolate)
         else:
             img = self.viewport.grabFramebuffer()
         if width:
@@ -228,7 +230,8 @@ class SerpApi:
             raise ApiError(f"Could not save screenshot to {path}")
         return {"path": path, "width": img.width(), "height": img.height()}
 
-    def _render_aside(self, view, display_mode, zoom_extents, width, height):
+    def _render_aside(self, view, display_mode, zoom_extents, width, height,
+                      isolate=None):
         """Render the model through a camera that is not the viewport's.
 
         The assistant looks at the model a lot — after every build, from
@@ -251,14 +254,24 @@ class SerpApi:
         px_w = int(width or 1024)
         px_h = int(height or round(px_w / max(vp.width(), 1)
                                    * max(vp.height(), 1)))
+        hidden = ()
+        if isolate:
+            keep = {o.id for o in self._objs(isolate)}
+            hidden = tuple(o.id for o in self.scene.all() if o.id not in keep)
         if zoom_extents or view:
             # a new direction needs a new distance: the old one framed the
-            # model from the old side
-            cam.zoom_extents(self.scene.bbox(), px_w / max(px_h, 1))
+            # model from the old side (and only what is shown counts)
+            box = self.scene.bbox()
+            if hidden:
+                shown = [o.shape for o in self.scene.all()
+                         if o.id not in set(hidden)]
+                box = g.bbox(g.make_compound(shown)) if shown else box
+            cam.zoom_extents(box, px_w / max(px_h, 1))
         if display_mode and display_mode not in vp.DISPLAY_MODES:
             raise ApiError(f"Unknown display mode '{display_mode}'")
         img = vp.render_model_image(cam, px_w, px_h,
-                                    display_mode=display_mode)
+                                    display_mode=display_mode,
+                                    hidden_objects=hidden)
         if img is None:
             raise ApiError("Could not render the model offscreen")
         return img
@@ -641,7 +654,7 @@ class SerpApi:
     # --------------------------------------------------------------- measure
 
     def measure(self, what: str, targets: list[str] | None = None,
-                points: list | None = None) -> dict:
+                points: list | None = None, **kwargs) -> dict:
         if what == "distance":
             if not points or len(points) != 2:
                 raise ApiError("distance needs points=[[x,y,z],[x,y,z]]")
@@ -663,7 +676,173 @@ class SerpApi:
         if what == "centroid":
             return {"centroids": {o.name: list(g.centroid(o.shape))
                                   for o in objs}}
-        raise ApiError("what must be distance|area|volume|length|bbox|centroid")
+        if what == "control_points":
+            return {"control_points": {o.name: self._net_of(o) for o in objs}}
+        if what == "continuity":
+            return self._continuity(objs, points)
+        if what == "deviation":
+            return self._deviation(objs, kwargs)
+        if what == "sections":
+            return self._sections(objs, kwargs)
+        raise ApiError("what must be distance|area|volume|length|bbox|centroid"
+                       "|control_points|continuity|deviation|sections")
+
+    # --------------------------------------------------------- the studio
+
+    # A surface the assistant hands over should be light enough to pull on
+    POINT_BUDGET = 12
+    DEGREE_BUDGET = 3
+
+    def _net_of(self, obj) -> dict:
+        """How heavy a curve or surface is: its control points and degree."""
+        from OCP.BRepAdaptor import BRepAdaptor_Curve
+        if obj.kind == "surface":
+            try:
+                _, (nu, nv) = g.surface_control_points(obj.shape)
+                bs, _ = g._face_bspline_surface(obj.shape)
+                return {"points": [nu, nv],
+                        "degree": [bs.UDegree(), bs.VDegree()],
+                        "rational": bool(bs.IsURational() or bs.IsVRational())}
+            except g.GeometryError as exc:
+                return {"error": str(exc)}
+        if obj.kind == "curve":
+            edges = g.edges_of(obj.shape)
+            degree = max((BRepAdaptor_Curve(e).Degree() for e in edges),
+                         default=0)
+            return {"points": len(g.get_control_points(obj.shape)),
+                    "degree": degree, "pieces": len(edges)}
+        if obj.kind == "mesh":
+            return {"triangles": len(obj.shape.triangles),
+                    "vertices": len(obj.shape.vertices)}
+        if obj.kind == "pointcloud":
+            return {"points": int(obj.shape.count)}
+        if obj.kind == "solid":
+            return {"faces": len(g.faces_of(obj.shape))}
+        return {}
+
+    def over_budget(self, obj) -> str | None:
+        """Why a surface is heavier than the assistant should hand over."""
+        if obj.kind != "surface":
+            return None
+        net = self._net_of(obj)
+        if "points" not in net:
+            return None
+        nu, nv = net["points"]
+        du, dv = net["degree"]
+        if nu > self.POINT_BUDGET or nv > self.POINT_BUDGET:
+            return (f"{obj.name} is {nu}×{nv} points; rebuild it to at most "
+                    f"{self.POINT_BUDGET}×{self.POINT_BUDGET} before handing "
+                    "it over (Rebuild).")
+        if du > self.DEGREE_BUDGET or dv > self.DEGREE_BUDGET:
+            return (f"{obj.name} is degree {du}×{dv}; rebuild it to degree 3 "
+                    "before handing it over (Rebuild).")
+        return None
+
+    def _continuity(self, objs, points) -> dict:
+        """How the first two targets meet: by the edges nearest `points`
+        (one per surface), or the nearest pair of edges when none given."""
+        from .core import matchsrf as ms
+        if len(objs) != 2:
+            raise ApiError("continuity needs targets=[surface_a, surface_b]")
+        a, b = objs
+        if points and len(points) == 2:
+            ea, _ = ms._nearest_edge(g.faces_of(a.shape)[0], points[0])
+            eb, _ = ms._nearest_edge(g.faces_of(b.shape)[0], points[1])
+        else:
+            ea, eb = _closest_edges(a.shape, b.shape)
+        report = ms.edge_continuity(a.shape, ea, b.shape, eb)
+        x, y, z = report.worst
+        return {"gap": report.max_gap,
+                "tangent_degrees": report.max_tangent_deg,
+                "curvature_percent": report.max_curvature_pct,
+                "worst_at": [x, y, z],
+                "units": self.scene.units}
+
+    def _deviation(self, objs, kwargs) -> dict:
+        from .core import deviation as dv
+        from .utils.units import convert
+        refs = self._objs(kwargs.get("reference") or [])
+        if not refs:
+            raise ApiError("deviation needs reference=[names of the scan "
+                           "or surface to measure against]")
+        units = self.scene.units
+        good = float(kwargs.get("good") or convert(0.5, "mm", units))
+        bad = float(kwargs.get("bad") or convert(2.0, "mm", units))
+        reference = dv.Reference([o.shape for o in refs])
+        report = dv.deviation([o.shape for o in objs], reference,
+                              density=str(kwargs.get("samples") or "normal"),
+                              good=good, bad=bad,
+                              signed=bool(kwargs.get("signed", True)))
+        x, y, z = report.worst
+        return {"max": report.max, "mean": report.mean,
+                "worst_at": [x, y, z],
+                "within_good_percent": report.within_good,
+                "beyond_bad_percent": report.beyond_bad,
+                "good": good, "bad": bad, "samples": len(report.points),
+                "signed": report.signed, "units": units}
+
+    def _sections(self, objs, kwargs) -> dict:
+        """Section curves at stations along an axis, as point lists, for
+        the assistant to read: nothing is added to the scene."""
+        import numpy as np
+        axis = str(kwargs.get("axis") or "x").lower()
+        direction = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}.get(axis)
+        if direction is None:
+            raise ApiError("axis must be x, y or z")
+        spacing = kwargs.get("spacing")
+        out = []
+        for o in objs:
+            if spacing:
+                levels = g.contour(o.shape, direction, float(spacing))
+            else:
+                (mn, mx) = g.bbox(o.shape)
+                k = "xyz".index(axis)
+                mid = (mn[k] + mx[k]) / 2
+                levels = [(mid - mn[k],
+                           g.section_curves(o.shape, tuple(
+                               mid * c for c in direction), direction))]
+            for offset, curves in levels:
+                for c in curves:
+                    pts = np.array(g.sample_curve(c, 32))
+                    out.append({"object": o.name, "axis": axis,
+                                "at": float(g.bbox(o.shape)[0]["xyz".index(axis)]
+                                            + offset),
+                                "closed": bool(g.is_closed_curve(c)),
+                                "length": float(g.curve_length(c)),
+                                "points": [[round(float(v), 4) for v in p]
+                                           for p in pts]})
+        return {"sections": out, "units": self.scene.units}
+
+    def describe_scene(self) -> dict:
+        """scene_info plus, per object, how heavy it is and its role: the
+        way the assistant tells the scan from its own work."""
+        info = self.scene_info()
+        for row in info["objects"]:
+            obj = self.scene.get(row["id"])
+            if obj is None:
+                continue
+            row["net"] = self._net_of(obj)
+            role = (obj.user_text or {}).get("role")
+            if role:
+                row["role"] = role
+            heavy = self.over_budget(obj)
+            if heavy:
+                row["warning"] = heavy
+        info["roles"] = sorted({r["role"] for r in info["objects"]
+                                if r.get("role")})
+        return info
+
+    def set_role(self, names: list[str], role: str) -> dict:
+        """Tag objects with a role (reference, sketch, line, panel, ...)
+        as the user text key `role`, which describe_scene reports."""
+        from .core import user_text
+        objs = self._objs(names)
+        with self.scene.batched():
+            for o in objs:
+                self.scene.update(o.id, user_text=user_text.with_value(
+                    o.user_text, "role", role or ""))
+        return {"tagged": [o.name for o in objs], "role": role}
+
 
     # ------------------------------------------------------------------ misc
 
@@ -743,3 +922,21 @@ class SerpApi:
 def _is_selection_request(processor) -> bool:
     from .commands.base import SelectReq
     return isinstance(processor.request, SelectReq)
+
+
+def _closest_edges(shape_a, shape_b):
+    """The pair of edges, one from each surface, that lie nearest each
+    other: the seam the two were meant to share."""
+    from OCP.BRepExtrema import BRepExtrema_DistShapeShape
+    best, best_d = None, None
+    for ea in g.edges_of(shape_a):
+        for eb in g.edges_of(shape_b):
+            dist = BRepExtrema_DistShapeShape(ea, eb)
+            if not dist.IsDone():
+                continue
+            d = dist.Value()
+            if best_d is None or d < best_d:
+                best, best_d = (ea, eb), d
+    if best is None:
+        raise ApiError("The surfaces have no edges to compare")
+    return best

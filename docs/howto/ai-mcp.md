@@ -136,7 +136,16 @@ The server exposes these tools:
 - `serp_command` — run **anything** a user could type, with scripted answers
   to its prompts
 - `serp_scene_info`, `serp_measure`, `serp_screenshot` — see the scene (the
-  screenshot returns an image of the viewport)
+  screenshot returns an image of the viewport, or of a view, display mode
+  and set of objects of the assistant's own, without moving yours)
+- `serp_describe_scene`, `serp_set_role` — the studio: every object's
+  weight (control points and degree, triangles, points) and its role
+  (`reference` for a scan, `sketch`, `line`, `panel`), so an assistant
+  surfacing over a scan can tell the reference from its own work; and
+  `serp_measure` reads `deviation` against a reference, `continuity`
+  across a seam, `sections` of a scan and `control_points`. A surface an
+  assistant makes that is heavier than 12×12 points or degree 3 comes
+  back with a warning to rebuild it.
 - `serp_select`, `serp_layers`, `serp_import`, `serp_export`, `serp_undo`,
   `serp_viewport` — selection, layers, files and the camera
 - `serp_prepare_script` — open Python source as a new, unexecuted draft in

@@ -93,9 +93,10 @@ def test_an_unknown_view_is_an_error_not_a_crash(api):
 def test_the_tool_passes_the_view_through(api):
     calls = {}
 
-    def fake(width=None, view=None, display_mode=None, zoom_extents=False):
+    def fake(width=None, view=None, display_mode=None, zoom_extents=False,
+             isolate=None):
         calls.update(width=width, view=view, display_mode=display_mode,
-                     zoom_extents=zoom_extents)
+                     zoom_extents=zoom_extents, isolate=isolate)
         import tempfile
         from PySide6.QtGui import QImage
         path = tempfile.mkstemp(suffix=".png")[1]
@@ -106,7 +107,8 @@ def test_the_tool_passes_the_view_through(api):
     T.dispatch(api, "screenshot", {"view": "perspective",
                                    "zoom_extents": True})
     assert calls == {"width": 1024, "view": "perspective",
-                     "display_mode": None, "zoom_extents": True}
+                     "display_mode": None, "zoom_extents": True,
+                     "isolate": None}
 
 
 def test_the_tools_tell_the_model_which_one_moves_the_user():

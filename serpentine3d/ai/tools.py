@@ -55,20 +55,44 @@ TOOLS: list[dict] = [
         "input_schema": _s(),
     },
     {
+        "name": "describe_scene",
+        "description": (
+            "scene_info plus, per object, how heavy it is (control points and "
+            "degree of curves and surfaces, triangles of meshes, points of "
+            "clouds) and its role (reference, sketch, line, panel) when one "
+            "was set, and a warning on any surface heavier than you should "
+            "hand over. Use this when surfacing over a scan, to tell the "
+            "reference from your own work."),
+        "input_schema": _s(),
+    },
+    {
+        "name": "set_role",
+        "description": (
+            "Tag objects with a role so describe_scene can tell them apart: "
+            "'reference' for the scan or the model you fit to, 'sketch' for "
+            "picture frames, 'line' for character lines you drew, 'panel' "
+            "for surfaces you made. An empty role clears it."),
+        "input_schema": _s(names=_NAMES, role={"type": "string"},
+                           _required=["names", "role"]),
+    },
+    {
         "name": "screenshot",
         "description": (
             "Look at the model. Use after building or changing geometry to "
             "visually verify the result before declaring it done. Pass "
             "view (top/front/right/left/back/bottom/isometric/perspective), "
-            "display_mode (wireframe/shaded/ghosted/rendered) and/or "
-            "zoom_extents to choose the look: those render through a camera "
-            "of your own and leave the user's viewport exactly as it is. "
-            "With none of them you get what the user is looking at. "
-            "Prefer this over the viewport tool for looking."),
+            "display_mode (wireframe/shaded/ghosted/rendered, or zebra, "
+            "curvature and draft to judge a surface's quality), "
+            "zoom_extents and/or isolate=[names] (show only those) to choose "
+            "the look: those render through a camera of your own and leave "
+            "the user's viewport exactly as it is. With none of them you get "
+            "what the user is looking at. Prefer this over the viewport tool "
+            "for looking."),
         "input_schema": _s(width={"type": "integer", "default": 1024},
                            view={"type": "string"},
                            display_mode={"type": "string"},
-                           zoom_extents={"type": "boolean"}),
+                           zoom_extents={"type": "boolean"},
+                           isolate=_NAMES),
     },
     {
         "name": "create_curve",
@@ -188,9 +212,25 @@ TOOLS: list[dict] = [
         "name": "measure",
         "description": (
             "Measure geometry. what: 'distance' (points=[[..],[..]]), "
-            "'length', 'area', 'volume', 'bbox', 'centroid' (targets)."),
+            "'length', 'area', 'volume', 'bbox', 'centroid' (targets); "
+            "'control_points' (how heavy each target is); 'continuity' "
+            "(targets=[a, b], two surfaces: the gap, the angle and the "
+            "curvature mismatch across their shared seam, optionally "
+            "points=[near_a, near_b] to say which edges); 'deviation' "
+            "(targets against reference=[names]: max and where, mean, "
+            "the share within good and beyond bad, in model units; "
+            "samples=coarse|normal|fine); 'sections' (targets cut by "
+            "planes along axis=x|y|z every spacing, or once through the "
+            "middle: the curves as point lists, nothing added to the "
+            "scene). Numbers over pictures: judge a surface by these."),
         "input_schema": _s(what={"type": "string"},
                            targets=_NAMES, points=_PTS,
+                           reference=_NAMES,
+                           good={"type": "number"}, bad={"type": "number"},
+                           samples={"type": "string"},
+                           signed={"type": "boolean"},
+                           axis={"type": "string"},
+                           spacing={"type": "number"},
                            _required=["what"]),
     },
     {
@@ -222,12 +262,17 @@ def dispatch(api, name: str, args: dict) -> str | ImageResult:
         return _j(api.prepare_script(args["source"], args.get("title", "Assistant.py")))
     if name == "scene_info":
         return _j(api.scene_info())
+    if name == "describe_scene":
+        return _j(api.describe_scene())
+    if name == "set_role":
+        return _j(api.set_role(names=args["names"], role=args.get("role", "")))
     if name == "screenshot":
         result = api.screenshot(width=int(args.get("width", 1024)),
                                 view=args.get("view") or None,
                                 display_mode=args.get("display_mode") or None,
                                 zoom_extents=bool(args.get("zoom_extents",
-                                                           False)))
+                                                           False)),
+                                isolate=args.get("isolate") or None)
         with open(result["path"], "rb") as f:
             data = f.read()
         os.unlink(result["path"])
@@ -239,7 +284,7 @@ def dispatch(api, name: str, args: dict) -> str | ImageResult:
             closed=bool(args.get("closed", False)),
             name=args.get("name") or None))
     if name == "create_surface":
-        return _j(api.create_surface(
+        return _with_budget(api, lambda: api.create_surface(
             operation=args["operation"], curves=args["curves"],
             params=args.get("params") or {},
             name=args.get("name") or None))
@@ -252,8 +297,8 @@ def dispatch(api, name: str, args: dict) -> str | ImageResult:
                                 targets=args["targets"],
                                 params=args.get("params") or {}))
     if name == "run_command":
-        return _j(api.command(command=args["command"],
-                              inputs=args.get("inputs") or []))
+        return _with_budget(api, lambda: api.command(
+            command=args["command"], inputs=args.get("inputs") or []))
     if name == "select":
         return _j(api.select(names=args.get("names"),
                              kind=args.get("kind") or None,
@@ -269,9 +314,12 @@ def dispatch(api, name: str, args: dict) -> str | ImageResult:
                              parent=args.get("parent"),
                              style=args.get("style")))
     if name == "measure":
+        extra = {k: args[k] for k in ("reference", "good", "bad", "samples",
+                                      "signed", "axis", "spacing")
+                 if k in args}
         return _j(api.measure(what=args["what"],
                               targets=args.get("targets"),
-                              points=args.get("points")))
+                              points=args.get("points"), **extra))
     if name == "viewport":
         return _j(api.set_viewport(
             view=args.get("view") or None,
@@ -284,6 +332,27 @@ def dispatch(api, name: str, args: dict) -> str | ImageResult:
 
 def _j(result) -> str:
     return json.dumps(result, indent=1, default=str)
+
+
+def _with_budget(api, make) -> str:
+    """Run a call that can make surfaces, and say in the result when one
+    it made is heavier than the assistant should hand over: a warning,
+    not a refusal, so the next call can rebuild it."""
+    scene = getattr(api, "scene", None)
+    over = getattr(api, "over_budget", None)
+    if scene is None or over is None:
+        return _j(make())
+    before = {o.id for o in scene.all()}
+    result = make()
+    warnings = [why for why in (over(o) for o in scene.all()
+                                if o.id not in before) if why]
+    if warnings:
+        if isinstance(result, dict):
+            result = dict(result)
+            result["warning"] = " ".join(warnings)
+        else:
+            result = {"result": result, "warning": " ".join(warnings)}
+    return _j(result)
 
 
 def summarize_call(name: str, args: dict) -> str:
@@ -310,6 +379,14 @@ def summarize_call(name: str, args: dict) -> str:
             else "looking at the viewport"
     if name == "scene_info":
         return "reading the scene"
+    if name == "describe_scene":
+        return "reading the scene, roles and weights"
+    if name == "set_role":
+        return f"tagging {', '.join(args.get('names', []))} as " \
+               f"{args.get('role') or 'nothing'}"
+    if name == "measure":
+        return f"measuring {args.get('what', '?')} " \
+               f"{', '.join(args.get('targets') or [])}".strip()
     if name == "viewport":
         parts = [args.get("view"), args.get("display_mode"),
                  "zoom extents" if args.get("zoom_extents") else None]
