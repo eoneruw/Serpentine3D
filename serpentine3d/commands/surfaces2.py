@@ -553,3 +553,162 @@ def cmd_blendsrf(ctx):
     ctx.echo(f"Created blend {obj.name} between "
              f"{oa.name} and {ob.name}.")
     yield from ()
+
+
+# --- curveonmesh / silhouette ------------------------------------------------
+
+_VIEW_DIRECTIONS = {"Top": (0, 0, -1), "Bottom": (0, 0, 1),
+                    "Front": (0, 1, 0), "Back": (0, -1, 0),
+                    "Right": (-1, 0, 0), "Left": (1, 0, 0)}
+
+
+def _view_direction(ctx):
+    """The way the user is looking, as a unit vector into the screen:
+    the camera's, or down onto the construction plane headless."""
+    import numpy as np
+    camera = getattr(ctx.viewport, "camera", None)
+    if camera is not None:
+        d = np.asarray(camera.target, float) - np.asarray(camera.position, float)
+        if np.linalg.norm(d) > 1e-12:
+            return d / np.linalg.norm(d)
+    return -np.asarray(ctx.cplane.normal, float)
+
+
+def _view_ray(ctx, point):
+    """The ray from the viewer through a picked point: origin and unit
+    direction. In perspective it leaves the eye; in a parallel view, and
+    headless, it runs along the view direction from well behind."""
+    import numpy as np
+    p = np.asarray(point, float)
+    camera = getattr(ctx.viewport, "camera", None)
+    if camera is not None and getattr(camera, "projection", "") == "perspective":
+        eye = np.asarray(camera.position, float)
+        d = p - eye
+        if np.linalg.norm(d) > 1e-12:
+            return eye, d / np.linalg.norm(d)
+    d = _view_direction(ctx)
+    return p - d * 1e6, d
+
+
+def _drop_on(ctx, obj, point):
+    """The point under the pick on the mesh or cloud, or None."""
+    import numpy as np
+
+    from ..core import meshquery as mq
+    origin, direction = _view_ray(ctx, point)
+    if obj.kind == "mesh":
+        dist, hits = mq.ray_hits(obj.shape, origin, direction)
+        return tuple(hits[0]) if len(dist) else None
+    (mn, mx) = g.bbox(obj.shape)
+    radius = max(float(np.linalg.norm(np.subtract(mx, mn))) * 0.01, 1e-6)
+    _, hit = mq.nearest_to_ray(obj.shape.xyz, origin, direction, radius)
+    return None if hit is None else tuple(hit)
+
+
+def _hugged(obj, points, closed: bool, grid):
+    """The interpolation through `points` pulled onto the mesh: sampled
+    along each span, every sample moved to the nearest point of the mesh,
+    and interpolated again."""
+    import numpy as np
+    curve = g.make_interp_curve(points, closed=closed)
+    spans = len(points) if closed else len(points) - 1
+    samples = np.array(g.sample_curve(curve, spans * 32 + 1))
+    if closed:
+        samples = samples[:-1]
+    _, near, _ = grid.nearest(samples)
+    thin = [tuple(p) for i, p in enumerate(near)
+            if i == 0 or np.linalg.norm(p - near[i - 1]) > 1e-9]
+    if len(thin) < 2:
+        return curve
+    return g.make_interp_curve(thin, closed=closed)
+
+
+@command("curveonmesh", aliases=("interpcrvonmesh", "crvonmesh"))
+def cmd_curveonmesh(ctx):
+    """Draw a curve on a mesh or a point cloud by clicking on it.
+
+    Rhino's InterpCrvOnSrf, for scans. Each click is dropped onto the
+    scan along the line of sight, and the curve is interpolated through
+    the dropped points; with `Hug=Yes` (the default, meshes only) it is
+    then pulled onto the mesh between the clicks as well, so it follows
+    the scan rather than cutting through it. Enter finishes, `Close`
+    closes the curve. A click that misses the scan is ignored.
+    """
+    from ..core import meshquery as mq
+    from .curves import _back_at_the_start, _curve_ghost
+    picked = yield SelectReq("Select the mesh or point cloud to draw on",
+                             kinds=("mesh", "pointcloud"), max_count=1,
+                             choices={"Hug": ["Yes", "No"]})
+    obj = picked[0]
+    pts = []
+    while True:
+        prompt = ("First point on the scan" if not pts
+                  else "Next point on the scan (Enter to finish)")
+        p = yield PointReq(
+            prompt, rubber_pts=list(pts), allow_empty=len(pts) >= 2,
+            extra_options=("Close",) if len(pts) >= 3 else (),
+            rubber_band=False, choices={"Hug": ["Yes", "No"]},
+            preview_fn=_curve_ghost(g.make_interp_curve, pts))
+        if p is None:
+            break
+        closed = p == "Close" or _back_at_the_start(p, pts)
+        if closed:
+            break
+        dropped = _drop_on(ctx, obj, p)
+        if dropped is None:
+            ctx.echo("That click missed the scan; click on it.")
+            continue
+        pts.append(dropped)
+    if len(pts) < 2:
+        ctx.echo("A curve needs two points on the scan.")
+        return
+    closed = closed and len(pts) >= 3
+    hug = ctx.opt("Hug", "Yes") == "Yes" and obj.kind == "mesh"
+    if hug:
+        grid = mq.MeshGrid(obj.shape.vertices, obj.shape.triangles)
+        curve = _hugged(obj, pts, closed, grid)
+    else:
+        curve = g.make_interp_curve(pts, closed=closed)
+    made = ctx.add(curve)
+    ctx.echo(f"Created {'closed ' if closed else ''}{made.name} through "
+             f"{len(pts)} points on {obj.name}"
+             + (", hugging it" if hug else "") + ".")
+
+
+@command("silhouette", aliases=("sil",))
+def cmd_silhouette(ctx):
+    """The outline of surfaces, solids, meshes or point clouds from the
+    view you are in, as curves.
+
+    Rhino's Silhouette. `View=Top|Front|Right|...` takes a standard view
+    instead of the one on screen. A mesh's outline is the run of edges
+    where its faces turn away from you, plus its open borders, fitted as
+    curves within the file's tolerance; a surface's comes from the
+    hidden-line engine and lies exactly on it.
+    """
+    import numpy as np
+
+    from ..core import meshquery as mq
+    objs = yield SelectReq("Select objects for the silhouette",
+                           kinds=("surface", "solid", "mesh"),
+                           choices={"View": ["Current"] + list(_VIEW_DIRECTIONS)})
+    view = ctx.opt("View", "Current")
+    direction = (np.asarray(_VIEW_DIRECTIONS[view], float)
+                 if view in _VIEW_DIRECTIONS else _view_direction(ctx))
+    made = []
+    for o in objs:
+        try:
+            if o.kind == "mesh":
+                for pts, closed in mq.mesh_silhouette(o.shape, direction):
+                    made.append(mq.fit_polyline(pts, closed))
+            else:
+                made.extend(mq.brep_silhouette(o.shape, direction))
+        except g.GeometryError as exc:
+            ctx.echo(f"{o.name}: {exc}")
+    if not made:
+        ctx.echo("No outline from this direction.")
+        return
+    objs_made = [ctx.add(c) for c in made]
+    ctx.select_result(objs_made)
+    ctx.echo(f"Created {len(made)} silhouette curve(s) from the "
+             f"{view.lower() if view != 'Current' else 'current'} view.")
