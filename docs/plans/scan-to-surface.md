@@ -51,7 +51,7 @@ building starts with the surfacing tools and not the AI tools.
 | # | Branch | Command(s) | Why this position |
 |---|---|---|---|
 | 1 | `feat/matchsrf` | `matchsrf`, `edgecontinuity` | Fixes seam quality for every workflow, human or AI. The one thing you cannot do today. |
-| 2 | `feat/meshsection` | `meshsection` | The model's eyes: the scan as curves with numbers. Also what a person traces over. |
+| 2 | `feat/meshsection` | `contour` and `section` take meshes and clouds | The model's eyes: the scan as curves with numbers. Also what a person traces over. (Built as Rhino's own commands widened, not a new `meshsection`.) |
 | 3 | `feat/pointdeviation` | `pointdeviation` | The model's ruler: surface vs scan in mm, coloured. |
 | 4 | `feat/curveonmesh` | `curveonmesh`, `silhouette` | Character lines land on the reference in one call. |
 | 5 | `feat/softmove` | `softmove` | Edit a surface without re-lofting. |
@@ -63,7 +63,7 @@ creates the module, 3 and 4 and 6 extend it.
 
 ---
 
-## 1. `matchsrf` and `edgecontinuity`
+## 1. `matchsrf` and `edgecontinuity` (done)
 
 ### `matchsrf`
 
@@ -82,10 +82,9 @@ edge with position, tangent or curvature continuity.
 3. Options (chips, sticky for the session): `Continuity=Position|Tangent|Curvature`
    (default Tangent), `Preserve=None|Position|Tangent` (the opposite edge
    of the changed surface: keep it put, default Position),
-   `Average=No|Yes` (change both surfaces half-way), `Refine=No|Yes`
-   (add knots along the edge until the match holds to tolerance, default
-   No), `Isocurve=Auto|Match` (Match re-parameterises so isocurves line
-   up across the seam; Auto leaves parameterisation alone, default Auto).
+   `Refine=No|Yes` (add knots along the edge until the match holds to
+   tolerance, default No). *Later, not in the first cut:* `Average=No|Yes`
+   (change both surfaces half-way) and `Isocurve=Auto|Match`.
 
 **Behaviour**
 
@@ -140,10 +139,12 @@ marked with a temporary point on layer `Analysis` (removed on next run).
 
 ---
 
-## 2. `meshsection`
+## 2. `contour` and `section` on meshes and clouds (done)
 
-Cut a mesh or point cloud with a stack of parallel planes and get
-editable curves back. Rhino's Contour, for meshes, with a fit.
+Built as the existing Rhino-named commands accepting meshes and point
+clouds, rather than a new `meshsection`: the prompts below are what
+`contour` already asked, plus `Output=Curve|Polyline`. The core lives
+in `core/meshquery.py` as planned.
 
 **Prompts**
 
